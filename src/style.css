@@ -4,3 +4,5 @@
 /* Keep frequently used controls and data legible. */
 label,table,th{font-size:.875rem}.coordinates-detail summary{font-size:.8125rem}
 .table-scroll{position:relative;min-width:0;max-width:100%}.sr-only{left:0;top:0;clip-path:inset(50%);white-space:nowrap}
+
+.pixel-size-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.calibration-panel>details{border-top:1px solid var(--line);margin-top:15px;padding-top:12px}.calibration-panel #active-scale-description{font-size:.875rem;overflow-wrap:anywhere}.calibration-panel .panel-label{margin-bottom:8px}@media(min-width:551px) and (max-width:850px){.inspector{grid-template-columns:1fr}.source-panel,.measurement-panel,.calibration-panel{grid-column:auto;grid-row:auto}}

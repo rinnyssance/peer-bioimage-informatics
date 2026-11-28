@@ -12,6 +12,12 @@ export function calibration(referencePx,knownUm) {
   if(!Number.isFinite(referencePx)||referencePx<=0||!Number.isFinite(knownUm)||knownUm<=0) throw new Error('Reference distance and known length must be positive.');
   return knownUm/referencePx;
 }
+export function pixelSize(value,unit='um') {
+  if(!['um','nm'].includes(unit))throw new Error('Choose µm/px or nm/px.');
+  const scale=calibration(1,value)*(unit==='nm'?.001:1);
+  if(!Number.isFinite(scale)||scale<=0)throw new Error('Pixel size is outside the supported range.');
+  return scale;
+}
 export function pairMeasurements(rows) {
   const groups=new Map();
   for(const row of rows) {
@@ -45,6 +51,12 @@ export function validateSession(value) {
   if(!value.image||!/^data:image\/(png|jpeg);base64,/.test(value.image.src)||value.image.src.length>30000000)throw new Error('Session needs a valid PNG or JPEG image.');
   const checkReference=(ref,scale,id)=>{
     if(!ref||ref.image_id!==value.image.id||ref.calibration_id!==id)throw new Error('Calibration reference does not match the image or identifier.');
+    if(ref.method==='pixel_size'){
+      const expected=pixelSize(Number(ref.entered_pixel_size),ref.entered_unit);
+      if(Math.abs(expected-scale)>Math.max(1e-12,expected*1e-10))throw new Error('Scale does not match the recorded pixel size.');
+      return;
+    }
+    if(ref.method&&ref.method!=='reference_line')throw new Error('Unknown calibration method.');
     const length=distance([Number(ref.x1_px),Number(ref.y1_px)],[Number(ref.x2_px),Number(ref.y2_px)]);
     const expected=calibration(length,Number(ref.known_length_um));
     if(Math.abs(expected-scale)>1e-10)throw new Error('Scale does not match the recorded reference.');

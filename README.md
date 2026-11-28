@@ -6,7 +6,7 @@
 
 - Open a local PNG or JPEG and select two endpoints on the image, or enter coordinates with the keyboard.
 - Measure lengths and widths in original displayed-image pixels at any zoom.
-- Apply an explicitly supplied reference calibration to future observations; earlier records retain their scale.
+- Set or change the image pixel size directly in µm/pixel or nm/pixel, or calibrate a selected reference line. The active scale and source are visible; earlier records retain their saved calibration.
 - Label observations with sample, object, observer, timestamp, source, and notes.
 - Export traceable CSV or save and restore a JSON session that includes the image raster.
 - Inspect 24 published well profiles, choose morphology features, filter tables, and view descriptive distributions.
@@ -37,6 +37,12 @@ python -m unittest discover -s research -v
 python research/analyze.py
 python research/measure_example.py
 `
+
+## Set or change physical calibration
+
+The visible **Physical calibration** panel is above the measurement controls. Enter the pixel size from the image metadata in µm/pixel or nm/pixel and select **Apply pixel size**. Record where the scale came from in **Calibration source**. Alternatively expand **Calibrate using a reference line**, select two endpoints on a known reference and enter its length in micrometers. **Use pixels only** clears the active physical scale.
+
+The active scale affects the current selection and future measurements. Existing observations keep the scale used when they were collected. CSV and JSON exports preserve the calibration method, image association, source note, supplied value/units or reference endpoints, and calibration ID. Restoring a session validates both calibration methods, including earlier sessions using line calibration. The default public image still has no verified physical scale; leave it in pixels unless you obtain its actual pixel size. Display zoom and objective magnification do not set calibration.
 
 ## Data handling and limits
 

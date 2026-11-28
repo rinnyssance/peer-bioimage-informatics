@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {distance,toImagePoint,calibration,pairMeasurements,csv,summarize,validateSession} from './core.js';
+import {distance,toImagePoint,calibration,pixelSize,pairMeasurements,csv,summarize,validateSession} from './core.js';
 test('distance is independent of endpoint direction and handles fractional coordinates',()=>{
   assert.equal(distance([0,0],[3,4]),5);assert.equal(distance([3,4],[0,0]),5);
   assert.equal(distance([50,66.5],[56,74.5]),10);
@@ -40,4 +40,18 @@ test('session scales must retain their original reference and image association'
   assert.equal(validateSession(session),session);
   assert.throws(()=>validateSession({...session,scale:2}));
   assert.throws(()=>validateSession({...session,reference:{...reference,image_id:'another'}}));
+});
+test('pixel size supports micrometers and nanometers without guessing magnification',()=>{
+  assert.equal(pixelSize(.5,'um'),.5);
+  assert.equal(pixelSize(500,'nm'),.5);
+  for(const value of [0,-1,NaN,Infinity])assert.throws(()=>pixelSize(value));
+  assert.throws(()=>pixelSize(1,'magnification'));
+});
+test('direct pixel size restores alongside older line-calibrated observations',()=>{
+  const direct={image_id:'i',calibration_id:'d',method:'pixel_size',entered_pixel_size:500,entered_unit:'nm',source:'Image metadata'};
+  const line={image_id:'i',calibration_id:'c',x1_px:0,y1_px:0,x2_px:200,y2_px:0,known_length_um:100};
+  const row={measurement_id:'1',image_id:'i',measurement_type:'LENGTH',x1_px:0,y1_px:0,x2_px:50,y2_px:0,distance_px:50,distance_um:25,um_per_px:.5,calibration_id:'c',calibration_reference:JSON.stringify(line)};
+  const session={version:1,image:{id:'i',src:'data:image/png;base64,abc'},scale:.5,calibrationId:'d',reference:direct,rows:[row]};
+  assert.equal(validateSession(session),session);
+  assert.throws(()=>validateSession({...session,reference:{...direct,entered_pixel_size:1000}}));
 });
