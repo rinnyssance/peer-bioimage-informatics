@@ -1,0 +1,22 @@
+{
+  "image_id": "examplehuman_D03f00_d0",
+  "local_file": "images/raw/AS_09125_050116030001_D03f00d0.tif",
+  "source_url": "https://raw.githubusercontent.com/CellProfiler/examples/4972b59e670a4ae96c3d453803c92eeff378d054/ExampleHuman/images/AS_09125_050116030001_D03f00d0.tif",
+  "repository": "https://github.com/CellProfiler/examples",
+  "commit": "4972b59e670a4ae96c3d453803c92eeff378d054",
+  "retrieved_on": "2026-11-28",
+  "sha256": "2751ba667c4067c5d30817cff004aa06f6f6287f1cdbb5b8c9c6a500308cb456",
+  "width_px": 512,
+  "height_px": 512,
+  "channel": "DNA; upstream pipeline identifies d0 as DAPI-stained DNA",
+  "channel_mapping_source": "https://raw.githubusercontent.com/CellProfiler/examples/4972b59e670a4ae96c3d453803c92eeff378d054/ExampleHuman/ExampleHuman.cppipe",
+  "image_provider": "Jason Moffat",
+  "image_license": "CC0, as stated in upstream ExampleHuman README",
+  "license_evidence": "notices/ExampleHuman-README.md",
+  "calibration": null,
+  "annotation_method": "AI-prepared visual endpoint estimates on the original image; no automated segmentation; no human measurement claim",
+  "annotation_date": "2026-11-28",
+  "protocol_version": "1.0",
+  "sampling": "Five preselected isolated nuclei in the top-left area; convenience demonstration only",
+  "display_transform": "Annotated plot uses the unmodified 8-bit source with grayscale display range 0..255; crop axes retain original coordinates"
+}

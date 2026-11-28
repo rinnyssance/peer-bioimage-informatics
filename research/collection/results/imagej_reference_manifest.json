@@ -1,0 +1,16 @@
+{
+  "software": "ImageJ",
+  "version": "1.54q",
+  "jar_source": "https://wsr.imagej.net/download/jars/ij.jar",
+  "jar_sha256": "b61b298ad7540309553e81eb0a769bd26267c77adbfe732be5ca51c7ff7257b6",
+  "retrieved_on": "2026-11-28",
+  "checked_on": "2026-11-28",
+  "java_runtime": "IBM Semeru OpenJDK 21.0.8.9 OpenJ9 on Windows",
+  "method": "ImageJ ij.gui.Line.getLength() with identical coordinates on an uncalibrated 512x512 ImagePlus",
+  "line_count": 10,
+  "tolerance_px": 1e-09,
+  "max_absolute_difference_px": 0.0,
+  "scope": "Numerical line geometry only; not independent biological annotations or an ImageJ GUI measurement session",
+  "jar_bundled": false,
+  "rerun": "From package root with JDK 11+: java -Djava.awt.headless=true -cp path/to/ij.jar collection/VerifyImageJ.java"
+}

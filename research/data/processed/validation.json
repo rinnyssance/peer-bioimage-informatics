@@ -1,0 +1,10 @@
+{
+  "source_rows": 632,
+  "source_columns": 518,
+  "selected_wells": 24,
+  "valid_wells": 24,
+  "excluded_wells": 0,
+  "source_sha256_verified": true,
+  "selection": "First 24 rows sorted lexicographically by plate and well",
+  "row_unit": "experimental well; source values are means across matched cellular objects"
+}

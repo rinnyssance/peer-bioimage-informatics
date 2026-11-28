@@ -1,0 +1,13 @@
+{
+  "name": "peer-bioimage-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-first microscopy measurement and reproducible biology learning",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/serve.mjs",
+    "test": "node --test src/core.test.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

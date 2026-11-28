@@ -1,0 +1,21 @@
+{
+  "dataset": "BBBC021v1-derived published per-well morphology profiles",
+  "repository": "https://github.com/cytomining/cytominergallery",
+  "commit": "05d496f1e0bb80a9f887ae8ea0e47181ade179ff",
+  "repository_path": "inst/extdata/ljosa_jbiomolscreen_2013_per_well_mean.csv.gz",
+  "download_url": "https://raw.githubusercontent.com/cytomining/cytominergallery/05d496f1e0bb80a9f887ae8ea0e47181ade179ff/inst/extdata/ljosa_jbiomolscreen_2013_per_well_mean.csv.gz",
+  "local_file": "data/raw/ljosa_jbiomolscreen_2013_per_well_mean.csv.gz",
+  "sha256": "f723a6f78bf66ce7713226c890eb499a2687f22bc095968d5043f6a40e7847ee",
+  "retrieved_on": "2026-11-28",
+  "license_notice": "notices/cytominergallery-LICENSE.txt",
+  "upstream_image_rights": "BBBC021 images and ground truth are copyright AstraZeneca Pharmaceuticals; no images or ground-truth label files are bundled.",
+  "row_unit": "experimental well, not individual cell or manual line",
+  "source_workflow": "https://github.com/cytomining/cytominergallery/blob/05d496f1e0bb80a9f887ae8ea0e47181ade179ff/vignettes/single_cell_analysis.Rmd",
+  "transformations": [
+    "Preserve compressed source byte for byte",
+    "Sort plate/well identifiers lexicographically",
+    "Select first 24 wells and four morphology columns",
+    "Coerce selected values to numeric and record invalid rows",
+    "Summarize valid well means without imputation or physical-unit conversion"
+  ]
+}
