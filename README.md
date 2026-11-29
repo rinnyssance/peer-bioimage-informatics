@@ -2,7 +2,7 @@
 
 **A closer look at life.**
 
-**Experimental Research Preview — release candidate, pending approval.** Peer is an open-source bioimage informatics workbench by Erin J Moore, developed with AI assistance for scientific education, independent research and computational biology experimentation. **Biological segmentation and tracking have not been scientifically validated.** This is not a clinical instrument.
+**v0.2.0 — Experimental Research Preview (prerelease).** Peer is an open-source bioimage informatics workbench by Erin J Moore, developed with AI assistance for scientific education, independent research and computational biology experimentation. **Biological segmentation and tracking have not been scientifically validated.** This is not a clinical instrument.
 
 ## Peer Web and Peer Local
 
@@ -19,21 +19,22 @@
 
 Peer Web is the static hosted application. Peer Local is the same browser application served on an approved localhost origin, with an additional loopback-only Python process. Public pages explain local installation and do not probe or send images to a localhost API. The API host/origin rules are unchanged; public hosting is not an API origin.
 
-The proposed public site is [Peer Web](https://rinnyssance.github.io/peer-bioimage-informatics/). **These release-candidate changes have not been deployed.** Until approval, that URL may show the earlier version.
+Open [Peer Web](https://rinnyssance.github.io/peer-bioimage-informatics/). For a reproducible local installation, use the [v0.2.0 experimental prerelease](https://github.com/rinnyssance/peer-bioimage-informatics/releases/tag/v0.2.0) and its tagged source.
 
 ## Windows quick start
 
-Install Git, Node.js (22.18 verified; supported 20.19+ or 22.12+) and Python **3.12**, then clone the repository. From its project folder in PowerShell:
+Install Git, Node.js (22.18 verified; supported 20.19+ or 22.12+) and Python **3.12**, then open PowerShell in the directory where you want to keep the project:
 
 ```powershell
 git clone https://github.com/rinnyssance/peer-bioimage-informatics.git
 Set-Location peer-bioimage-informatics
+git switch --detach v0.2.0
 .\Start-Peer.ps1 -Install
 ```
 
 After the first installation, use `.\Start-Peer.ps1`. Keep its terminal open; **Ctrl+C stops the two processes it owns**. It opens http://127.0.0.1:4173/#/live. No camera starts automatically. The launcher checks pinned dependency inputs, builds from the public allowlist, starts the static frontend (4173) and Python API (4174), and fails on occupied ports without stopping another service. The `-Install` flag installs locked npm packages and the pinned Python requirements into `node_modules` and `.venv`.
 
-See [Windows installation and troubleshooting](docs/WINDOWS.md), including manual startup and PowerShell policy restrictions. This checkout is a local candidate; the clone instructions obtain v0.2.0 only after the approved release is pushed/tagged.
+See [Windows installation and troubleshooting](docs/WINDOWS.md), including manual startup and PowerShell policy restrictions. The commands select the v0.2.0 tag; the main branch can contain later development.
 
 For **browser-only development**:
 
@@ -42,7 +43,7 @@ npm ci
 npm run dev
 ```
 
-Use the URL Vite prints (default4173; an existing development process may use4183). Do not run two Vite processes for the same checkout. A static production build uses `npm run build` and `npm run preview`. Hash routing and relative bundled assets support GitHub Pages project-subdirectory hosting.
+Use the URL Vite prints (default 4173; an existing development process may use 4183). Do not run two Vite processes for the same checkout. A static production build uses `npm run build` and `npm run preview`. Hash routing and relative bundled assets support GitHub Pages project-subdirectory hosting.
 
 ## Actual application screenshots
 
@@ -231,4 +232,3 @@ The protocol and original Peer capture macro use the documented [ImageJ Analyze/
 Peer adds the Python loaders, numeric checks, deterministic well-profile subset, collection protocol, visually estimated demonstration endpoints, annotated figure, interactive capture macro, geometry reference harness, descriptive exports, tests and documentation. These additions were prepared with AI assistance and have not been scientifically validated by the original authors. Transformations are recorded in `source_manifest.json` and `collection/image_manifest.json`; original published measurements and image pixels are preserved.
 
 The analysis uses [pandas](https://pandas.pydata.org/) by the pandas development team and contributors, [NumPy](https://numpy.org/) by the NumPy developers and contributors, and [Pillow](https://python-pillow.github.io/) by Alex Clark and contributors, building on the Python Imaging Library by Fredrik Lundh and Secret Labs AB. The annotated scientific figure was prepared with [Matplotlib](https://matplotlib.org/) by John D. Hunter and the Matplotlib development team and contributors (Hunter, 2007, [DOI](https://doi.org/10.1109/MCSE.2007.55)); Matplotlib is not needed to run the supplied analysis. Dependencies are installed separately and retain their own licenses and citation guidance. No other repository's implementation was copied. The Stitch ZIP provided visual context only; its sample values, institutional claims and citations are not used as scientific evidence here.
-

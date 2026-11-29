@@ -1,6 +1,6 @@
 # v0.2.0 release procedure
 
-This is a prepared plan, not authorization. Do not commit, push, tag, publish a GitHub release or deploy until the owner explicitly approves the concrete candidate.
+This procedure applies to release preparation and publication. Each release requires the owner’s explicit approval of its concrete changes and publication scope. Keep approval, exact commit, hosted CI, deployment and release records together; local review reports stay outside public build inputs.
 
 ## Local candidate and public boundaries
 
@@ -39,3 +39,7 @@ Official workflow reference: https://docs.github.com/en/pages/getting-started-wi
 Retain the recoverable pre-release snapshot and previous published SHA. A rollback is a separately approved manual deployment of a verified prior tree, not a reason to skip policy checks. Preserve private user exports independently.
 
 Neither mode claims biologically validated segmentation/tracking. Sparse references, visual overlays and synthetic tests establish limited implementation evidence, not universal accuracy, biological identity, clinical suitability or uncertainty estimates. [Windows setup](WINDOWS.md), [methods](SEGMENTATION.md), [tracking](TRACKING.md) and [educational guide](EDUCATION.md) explain scope and limits.
+
+## Action runtime maintenance
+
+The v0.2.0 verification run reported that pinned GitHub actions targeting deprecated Node 20 were forced to run under Node 24. They completed successfully. This is separate from the application’s configured Node 22.18 environment. Review upstream action changes and pin any future upgrades deliberately; do not silently change workflow revisions during publication.

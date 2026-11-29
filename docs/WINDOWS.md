@@ -11,12 +11,13 @@ Peer Web runs the browser features without Python. Peer Local adds the optional 
 ```powershell
 git clone https://github.com/rinnyssance/peer-bioimage-informatics.git
 Set-Location peer-bioimage-informatics
+git switch --detach v0.2.0
 .\Start-Peer.ps1 -Install
 ```
 
 The first run needs Internet access to install pinned packages. It creates `.venv`, runs `npm ci`, installs `local_engine/requirements.txt`, checks dependency consistency, records the lock/requirements hashes inside the ignored environment, and creates a clean verified production build. Existing private files are never copied wholesale into the build.
 
-When v0.2.0 has been approved and tagged, `git switch --detach v0.2.0` selects that version before installation. Until publication, cloning the public repository obtains its earlier contents, not this local candidate.
+`git switch --detach v0.2.0` selects the experimental prerelease before installation. The main branch may contain later changes. To contribute, create a separate development branch instead of editing the release tag.
 
 If Python's `py` launcher is unavailable, supply an existing **Python 3.12** executable:
 

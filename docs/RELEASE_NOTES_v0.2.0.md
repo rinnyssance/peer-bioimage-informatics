@@ -1,6 +1,12 @@
 # v0.2.0 — Experimental Research Preview
 
-Local release candidate. Commit, push, tag, GitHub release publication and website deployment require explicit owner approval. Hosted CI for the eventual approved commit is pending that push.
+Experimental prerelease for scientific education, independent research and computational biology experimentation.
+
+- [Open Peer Web](https://rinnyssance.github.io/peer-bioimage-informatics/).
+- [Install Peer Local on Windows](WINDOWS.md) for the optional Python engine.
+- Source version: `v0.2.0`. Hosted verification and deployment records are available in [GitHub Actions](https://github.com/rinnyssance/peer-bioimage-informatics/actions).
+
+Biological segmentation and tracking are not scientifically validated.
 
 ## Included
 
