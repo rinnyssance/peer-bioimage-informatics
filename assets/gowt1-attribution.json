@@ -1,0 +1,25 @@
+{
+  "source": "Cell Tracking Challenge. Fluo-N2DH-GOWT1 (2025), v1. DOI:10.5281/zenodo.15608211",
+  "url": "https://zenodo.org/records/15608211",
+  "license": "CC-BY-4.0",
+  "sequence": "01",
+  "frame": "t002.tif",
+  "original_sha256": "ae3eaf775719eb2ccae5f2316a34ce47ab39dd3b31c571bfd55863b38ea4fd91",
+  "derivative": "Original full dimensions; upstream uint8 intensity linearly mapped to uint8 using frame002 1st/99.8th percentiles; no spatial transform",
+  "intensity_bounds": [
+    0.0,
+    122.0
+  ],
+  "target": "fluorescent nuclei of mouse embryonic stem cells, not whole-cell membranes",
+  "calibration": null,
+  "raw_data_redistributed": false,
+  "creators": "Dr. E. B\u00e1rtov\u00e1, Institute of Biophysics, Academy of Sciences of the Czech Republic, Brno; Cell Tracking Challenge archive",
+  "specimen_source": "https://celltrackingchallenge.net/2d-datasets/",
+  "reported_source_pixel_size_um": [
+    0.24,
+    0.24
+  ],
+  "reported_source_time_step_minutes": 5,
+  "note": "Dataset metadata does not apply to the current physical microscope.",
+  "example_parameter_note": "Example-only gamma 0.4 / threshold 0.3 chosen on frame002 after inspecting its sparse manual references; not a general calibrated nuclear classifier."
+}

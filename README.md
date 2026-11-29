@@ -1,79 +1,127 @@
-# Peer
+# Peer — v0.2.0
 
-**A closer look at life.** A local-first microscopy learning workbench by Erin J Moore, developed with AI assistance.
+**A closer look at life.**
 
-## What works
+**Experimental Research Preview — release candidate, pending approval.** Peer is an open-source bioimage informatics workbench by Erin J Moore, developed with AI assistance for scientific education, independent research and computational biology experimentation. **Biological segmentation and tracking have not been scientifically validated.** This is not a clinical instrument.
 
-- Open a local PNG or JPEG and select two endpoints on the image, or enter coordinates with the keyboard.
-- Measure lengths and widths in original displayed-image pixels at any zoom.
-- Set or change the image pixel size directly in µm/pixel or nm/pixel, or calibrate a selected reference line. The active scale and source are visible; earlier records retain their saved calibration.
-- Label observations with sample, object, observer, timestamp, source, and notes.
-- Export traceable CSV or save and restore a JSON session that includes the image raster.
-- Inspect 24 published well profiles, choose morphology features, filter tables, and view descriptive distributions.
-- Read the collection protocol, worked example, source attribution, and scientific limitations.
-- Switch between the ivory laboratory theme and the darkroom theme.
+## Peer Web and Peer Local
 
-The public example contains **AI-prepared visual endpoint estimates**, not measurements independently collected by the learner. Personal collection claims require a separate retained observation session. This is an educational prototype, not a clinical instrument.
+| Capability | Peer Web | Peer Local |
+| --- | --- | --- |
+| React/Vite Ivory and Darkroom interface | Yes | Yes |
+| Local image upload, two-point measurements and physical calibration | Yes | Yes |
+| Observation records, CSV, compatible JSON sessions and example datasets | Yes | Yes |
+| Browser-visible camera discovery, preview, full decoded-frame capture and recording | Yes, on HTTPS with permission | Yes, on localhost with permission |
+| OpenCV.js contrast/threshold contours and experimental centroid tracking | Yes, CPU in browser | Yes |
+| Scikit-image watershed still-frame instance proposals | Requires local installation | Yes, optional local Python API |
+| NumPy, SciPy, Pandas and Pillow scripts | Available as source; need Python locally | Yes |
+| Learned AI segmentation, continuous live segmentation, validated organism tracking | Future research | Future research |
 
-## Run the website locally
+Peer Web is the static hosted application. Peer Local is the same browser application served on an approved localhost origin, with an additional loopback-only Python process. Public pages explain local installation and do not probe or send images to a localhost API. The API host/origin rules are unchanged; public hosting is not an API origin.
 
-Use Node.js 20 or newer. The website has no runtime packages, external scripts, fonts, analytics, accounts, or backend.
+The proposed public site is [Peer Web](https://rinnyssance.github.io/peer-bioimage-informatics/). **These release-candidate changes have not been deployed.** Until approval, that URL may show the earlier version.
 
-`sh
-npm test
-npm run build
+## Windows quick start
+
+Install Git, Node.js (22.18 verified; supported 20.19+ or 22.12+) and Python **3.12**, then clone the repository. From its project folder in PowerShell:
+
+```powershell
+git clone https://github.com/rinnyssance/peer-bioimage-informatics.git
+Set-Location peer-bioimage-informatics
+.\Start-Peer.ps1 -Install
+```
+
+After the first installation, use `.\Start-Peer.ps1`. Keep its terminal open; **Ctrl+C stops the two processes it owns**. It opens http://127.0.0.1:4173/#/live. No camera starts automatically. The launcher checks pinned dependency inputs, builds from the public allowlist, starts the static frontend (4173) and Python API (4174), and fails on occupied ports without stopping another service. The `-Install` flag installs locked npm packages and the pinned Python requirements into `node_modules` and `.venv`.
+
+See [Windows installation and troubleshooting](docs/WINDOWS.md), including manual startup and PowerShell policy restrictions. This checkout is a local candidate; the clone instructions obtain v0.2.0 only after the approved release is pushed/tagged.
+
+For **browser-only development**:
+
+```powershell
+npm ci
 npm run dev
-`
+```
 
-Open http://127.0.0.1:4173. Serve over HTTP rather than opening index.html directly, because the browser loads bundled datasets and documentation. All application asset paths are relative, so the build also works in a GitHub Pages project subdirectory.
+Use the URL Vite prints (default4173; an existing development process may use4183). Do not run two Vite processes for the same checkout. A static production build uses `npm run build` and `npm run preview`. Hash routing and relative bundled assets support GitHub Pages project-subdirectory hosting.
 
-## Research code
+## Actual application screenshots
 
-The full original starter is preserved under research/, with its README, unchanged source measurements and TIFF, manifests, notices, protocols, Python scripts, eight Python tests, and ImageJ comparison. Install research/requirements.txt in a virtual environment to run the Python work. Commands in the research README are relative to that directory.
+![Ivory research workspace](docs/screenshots/ivory-workspace.png)
+![Darkroom research workspace](docs/screenshots/darkroom-workspace.png)
 
-`sh
-python -m pip install -r research/requirements.txt
-python -m unittest discover -s research -v
-python research/analyze.py
-python research/measure_example.py
-`
+These show the credited CC0 ExampleHuman image with clearly labeled AI-prepared visual endpoint estimates; they are not independently collected learner observations.
 
-## Set or change physical calibration
+![Live Lab in Ivory, camera stopped](docs/screenshots/live-lab-ivory.png)
+![Live Lab in Darkroom, camera stopped](docs/screenshots/live-lab-darkroom.png)
 
-The visible **Physical calibration** panel is above the measurement controls. Enter the pixel size from the image metadata in µm/pixel or nm/pixel and select **Apply pixel size**. Record where the scale came from in **Calibration source**. Alternatively expand **Calibrate using a reference line**, select two endpoints on a known reference and enter its length in micrometers. **Use pixels only** clears the active physical scale.
+Live Lab screenshots show the actual interface with the camera stopped; no instrument connection or live specimen is fabricated.
 
-The active scale affects the current selection and future measurements. Existing observations keep the scale used when they were collected. CSV and JSON exports preserve the calibration method, image association, source note, supplied value/units or reference endpoints, and calibration ID. Restoring a session validates both calibration methods, including earlier sessions using line calibration. The default public image still has no verified physical scale; leave it in pixels unless you obtain its actual pixel size. Display zoom and objective magnification do not set calibration.
+![Local watershed on a credited microscopy example](docs/screenshots/watershed-example.png)
 
-## Data handling and limits
+The watershed screenshot shows **unvalidated nucleus proposals**, not whole-cell membranes or an accuracy claim. Data credit: Dr.E.Bártová and Cell Tracking Challenge, Fluo-N2DH-GOWT1, CC-BY-4.0; full attribution and transformation history below. No private microscope image, recording or session is included in these screenshots. Darkroom changes appearance, not imaging modality.
 
-Images are opened and measured in the browser. No image or measurement is sent to a server by application code. Work is held in memory; download CSV or a session before closing the tab. Only the theme preference is stored in localStorage. A browser warning attempts to prevent accidental departure with unsaved changes. The saved session includes the image and may contain sensitive research content; treat it accordingly.
+## Current scientific workflows
 
-PNG/JPEG uploads are limited to 20 MB and 40 megapixels. Coordinates refer to the browser-decoded raster at natural dimensions, including browser handling of JPEG orientation. The source hash refers to the original local file. Session export normalizes the decoded image to PNG and explicitly records that transformation; this PNG is not the byte-identical original file. Keep original source images separately. Session import validates endpoint bounds, distances, image identity and calibration consistency.
+- **Measurement:** use original browser-decoded image coordinates at any zoom; calibrate via a known reference line or µm/pixel (nm/pixel also accepted). Magnification and display zoom do not establish physical scale. Each saved observation retains its own historical calibration/provenance.
+- **Records:** specimen/sample/object/observer identifiers, timestamps, source and notes; searchable/sortable records; traceable CSV and JSON session import/export. Existing valid session versions1/2 remain compatible with explicit provenance checks. Save originals and downloads; browser draft recovery is best effort.
+- **Acquisition:** browser camera discovery and reported settings, Start/Stop, still PNG capture/measurement transfer, local video recording/download, permission/error handling and cleanup on route/tab departure. Compatibility depends on the browser, driver and camera. Capture dimensions are decoded video dimensions, not a claimed sensor maximum. Reported frame rate is not measured scientific timing.
+- **OpenCV tracking:** contrast/threshold, size filtering, contours, tentative IDs/centroids/trajectories, loss and ambiguity reporting, CSV/provenance/original-sample exports, recorded-video interval sampling, and visible original/preprocessed/threshold/contour diagnostics. See [tracking methods and limits](docs/TRACKING.md).
+- **Local still segmentation:** scikit-image watershed proposes cell interiors or nuclei under explicit presets. It supplies unique per-run masks/IDs, original/preprocessed/threshold/boundary/mask views, selection, opacity and metadata/mask/CSV exports. A nucleus is not a whole cell; a light chamber is not always one cell. See [methodology and limitations](docs/SEGMENTATION.md).
+- **Research examples:** published well-level profiles remain separate from manual lines, segmentation masks and individual-cell claims. The collection protocol, worked example, Python scripts, manifests and independent identical-endpoint ImageJ geometry comparison are retained.
 
-The website performs straight-line geometry, paired ratios, and descriptive inspection. It does not implement automatic segmentation, region area or fluorescence measurements, 3D or time-series analysis, or a microscope connection. Width and length definitions follow the protocol. For physical size the prototype supports a single isotropic scale; use pixels if x/y calibration differs. Calibration never supplies an uncertainty estimate. Uploaded specimens must be labeled and documented by the observer. Example nuclei and published MCF-7 well profiles are different datasets.
+No learned segmentation weights or ML models are installed. Continuous live segmentation, boundary editing, validated motility, native high-bit-depth TIFF/OME processing, quantitative fluorescence/3D analysis, hardware-trigger timing and clinical certification are not implemented. Independent manual annotations and representative held-out specimens are required before biological accuracy claims. Sparse reference masks cannot establish full-image precision or cell-count accuracy.
 
-Repeated measurement types are flagged during pairing rather than silently averaged. CSV text cells are protected against spreadsheet formula interpretation. Public-data summaries describe a convenience subset with mixed conditions and do not establish treatment effects. The interactive ImageJ capture macro remains unverified in its GUI; the separate headless ImageJ geometry comparison was performed as documented.
+## Data handling and reproducibility
 
-## Project structure
+Peer Web performs acquisition, measurement and experimental tracking in the browser. No microscopy images are sent to an external service by application code. **Peer Local segmentation sends a selected still only to127.0.0.1:4174 after an explicit request**; that API saves no uploads and makes no external inference request. All actual lab media and sessions should be kept outside this repository.
 
-- src/: accessible responsive interface, canvas interaction, validation and pure-function JavaScript tests.
-- assets/: lossless PNG rendering of the CC0 TIFF, derivative dataset JSON, and original Peer favicon.
-- research/: complete research starter and all upstream source notices.
-- scripts/: dependency-free static build and local HTTP server.
-- .github/workflows/: website checks, Python verification, and GitHub Pages deployment.
-- .openai/hosting.json: Sites identity and static hosting configuration.
+Downloads are the durable backup. Same-tab sessionStorage checkpoints omit image pixels, are size-limited and can fail or disappear. New image uploads are bounded to20MB/40MP; measurement sessions use an explicit96MB UTF-8 budget with independent limits. Tracking retains at most120 samples/64MiB original PNGs with bounded rows/contours. Still segmentation is limited to4MP/4096 pixels per side and uses browser-decoded8-bit RGB. Parameters, time basis, image hashes and optional calibration are exported. Hashes detect changes relative to metadata; they do not authenticate authorship or biological truth.
 
-GitHub Pages publishes dist/ using the supplied workflow. The repository is https://github.com/rinnyssance/peer-bioimage-informatics. An additional owner-private Sites deployment uses the same source.
+The deny-by-default [release policy](release-policy.json) separately lists approved Git source and static assets. Builds start clean, disable automatic public/.env loading, account for Vite-generated assets through a manifest, and verify a complete receipt. Private datasets, recordings, sessions, credentials, weights, development reports and temporary files are excluded. Only explicitly credited published research examples are allowed. `.gitignore` is an additional convenience, not the public-artifact policy.
 
-## Design and authorship
+## Technology, licenses and attribution
 
-The visual direction comes from the user-supplied Stitch Peer microscopy designs: warm ivory, deep ink, muted copper, editorial serif headings and a multi-panel microscopy workbench. The implementation is original dependency-free HTML, CSS and JavaScript. Fictional metrics, researchers, instrument claims, software package names, publication identifiers and scientific certifications from the design mockups were not adopted.
+Peer-authored application code, adapters and documentation remain **MIT licensed**; see [LICENSE](LICENSE). Upstream software and datasets retain their own terms. AI assistance is disclosed; this project does not claim the learner independently wrote every component or collected published data.
 
-Original Peer implementation and documentation are MIT licensed. Third-party materials retain their own terms. AI assistance was used to implement the website and prepare the illustrative endpoints. This does not imply that the learner independently wrote every part or collected the published data.
+- React/React DOM/Scheduler: Meta Platforms, Inc., affiliates and contributors; React Router: React Training, Remix, Shopify and contributors; Vite: Evan You and contributors. MIT and transitive notices are retained in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Playwright: Microsoft and contributors, Apache-2.0, retained LICENSE/NOTICE.
+- OpenCV algorithms: OpenCV and contributors; pinned browser packaging: **TechStark/opencv-js contributors**, `4.12.0-release.1`. Apache-2.0 licenses, upstream build/copyright provenance and bundled zlib, Protobuf and FlatBuffers notices are in [OpenCV license and provenance](docs/notices/OpenCV-LICENSE.txt). Peer calls upstream APIs and supplies integration/association logic; it does not claim OpenCV algorithms as original.
+- Scikit-image and contributors: retained [BSD/component notices](docs/notices/scikit-image-LICENSE.txt). Cite Stéfan van der Walt, Johannes L.Schönberger, Juan Nunez-Iglesias, François Boulogne, Joshua D.Warner, Neil Yager, Emmanuelle Gouillart, Tony Yu and the scikit-image contributors(2014), *scikit-image: image processing in Python*, PeerJ2:e453, [doi:10.7717/peerj.453](https://doi.org/10.7717/peerj.453). NumPy and SciPy developers, the Pandas development team, and Pillow contributors (building on Fredrik Lundh/Secret Labs' PIL) retain their respective licenses/citation guidance. Python packages are separately installed, not redistributed as web assets.
+- **Dr.E.Bártová**, Institute of Biophysics, Academy of Sciences of the Czech Republic, Brno, and **Cell Tracking Challenge**: *Fluo-N2DH-GOWT1*(2025), v1, [doi:10.5281/zenodo.15608211](https://zenodo.org/records/15608211), [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). The included full-size frame002 has a documented intensity remapping, with no spatial transform; [original hash, changes and source metadata](assets/gowt1-attribution.json) are retained. This example and its screenshot inherit CC-BY-4.0, not MIT.
+- Trackpy and its contributors are credited as an evaluated, optional future BSD-licensed research candidate. Cellpose, MicroSAM, StarDist, CellProfiler and CellSAM remain approved future research options, not installed segmentation engines in v0.2.0. Software, weights and data rights must be assessed separately. Commercialization is not a current requirement.
+
+Full published-data authors, revisions, hashes, methodological citations and original notices are retained in the research credits below; no endorsement by upstream authors is implied.
+
+## Tests and contribution
+
+```powershell
+npm ci
+npm test
+npm run test:live
+npm run test:tracking
+npm run test:mode
+npm run test:release
+.\.venv\Scripts\python.exe -m unittest discover -s research -v
+.\.venv\Scripts\python.exe -m unittest discover -s local_engine -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py' -v
+npm run build
+npx playwright install chromium ffmpeg
+npm run test:browser
+npm run test:react-browser
+npm run test:phase1c-browser
+npm run test:live-browser
+npm run test:tracking-browser
+npm run test:boundary-browser
+npm run test:hosted-browser
+npm run verify:artifact
+```
+
+Python prerequisites and environment setup are in [Windows instructions](docs/WINDOWS.md). Browser tests use temporary output by default; put any `PEER_TEST_OUTPUT_DIR` outside public source/build inputs. The real-image boundary suite invokes the actual local API and credited microscopy; optional private/recorded-video cases use explicit local fixture paths. Hosted-origin emulation verifies public controls without deploying a site. Synthetic regressions test implementation behavior, not biological accuracy.
+
+See [contributing](CONTRIBUTING.md), [educational study guide](docs/EDUCATION.md), [future roadmap](docs/ROADMAP.md), [release notes](docs/RELEASE_NOTES_v0.2.0.md) and [approval/CI/Pages plan](docs/RELEASING.md). The visual direction follows the approved Ivory/Darkroom designs with original interface logic and botanical SVG work; speculative instrument claims were not adopted.
 
 ## Complete research credits and source documentation
 
-The following attribution is retained from the research starter. File paths in that section are relative to research/. The two data sources, full publication author lists, exact revisions, hashes, rights notices, and limits are preserved.
+The following attribution is retained from the research starter. The original starter lives in research/. Links below resolve from the application root; the standalone research README retains instructions relative to its own directory. The two data sources, full publication author lists, exact revisions, hashes, rights notices, and limits are preserved.
 
 ---
 
@@ -83,17 +131,18 @@ This is a runnable image-measurement and Pandas learning example for Peer. It co
 
 ## Collection protocol and worked example
 
-Start with [the collection protocol](collection/PROTOCOL.md), then [the worked example](collection/WORKED_EXAMPLE.md). The example has ten lines on five nuclei, original-image coordinates, pixel distances, paired aspect ratios, and a comparison against ImageJ's Line ROI implementation. The ImageJ comparison checks identical-endpoint geometry, not the accuracy of nuclear boundaries. Physical calibration and human repeatability have not been established.
+Start with [the collection protocol](research/collection/PROTOCOL.md), then [the worked example](research/collection/WORKED_EXAMPLE.md). The example has ten lines on five nuclei, original-image coordinates, pixel distances, paired aspect ratios, and a comparison against ImageJ's Line ROI implementation. The ImageJ comparison checks identical-endpoint geometry, not the accuracy of nuclear boundaries. Physical calibration and human repeatability have not been established.
 
-![Five-nucleus example](collection/annotated_nuclei.png)
+![Five-nucleus example](research/collection/annotated_nuclei.png)
 
-Use [the ImageJ capture macro](collection/capture_endpoints.ijm) or [the blank observation template](collection/human_observations_template.csv) to collect your own independent session. The macro is provided for interactive use but has not been tested through the GUI. Keep your session separate from the AI demonstration. The image source, full credits and rights notice appear below.
+Use [the ImageJ capture macro](research/collection/capture_endpoints.ijm) or [the blank observation template](research/collection/human_observations_template.csv) to collect your own independent session. The macro is provided for interactive use but has not been tested through the GUI. Keep your session separate from the AI demonstration. The image source, full credits and rights notice appear below.
 
 ## Run
 
-Use Python 3.10 or newer. Open a terminal in this folder:
+Use Python 3.10 or newer. From the application root, enter the research directory first:
 
 ```powershell
+Set-Location research
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe analyze.py
@@ -183,8 +232,3 @@ Peer adds the Python loaders, numeric checks, deterministic well-profile subset,
 
 The analysis uses [pandas](https://pandas.pydata.org/) by the pandas development team and contributors, [NumPy](https://numpy.org/) by the NumPy developers and contributors, and [Pillow](https://python-pillow.github.io/) by Alex Clark and contributors, building on the Python Imaging Library by Fredrik Lundh and Secret Labs AB. The annotated scientific figure was prepared with [Matplotlib](https://matplotlib.org/) by John D. Hunter and the Matplotlib development team and contributors (Hunter, 2007, [DOI](https://doi.org/10.1109/MCSE.2007.55)); Matplotlib is not needed to run the supplied analysis. Dependencies are installed separately and retain their own licenses and citation guidance. No other repository's implementation was copied. The Stitch ZIP provided visual context only; its sample values, institutional claims and citations are not used as scientific evidence here.
 
-## How this fits Peer
-
-Add an "Import published measurements" route alongside manual image measurement. Imported records need dataset ID, source URL/version, row unit, measurement definition, aggregation and units. This starter uses a separate well-profile schema; it does not force aggregates into endpoint-based observations. Keep manual onion-cell observations as a separate experiment.
-
-For the first learning exercise: inspect `head()`, `shape`, `info()` and missing values; explain each column; then reproduce one summary by hand. Later, select a biologically coherent subset with verified treatment metadata before comparing conditions. A full Peer interface, segmentation engine and image viewer are outside this starter.

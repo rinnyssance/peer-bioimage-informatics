@@ -1,3 +1,5 @@
+import { LIMITS } from './session-limits.js';
+
 export function distance(a,b) {
   if (![...a,...b].every(Number.isFinite)) throw new Error('Coordinates must be finite.');
   const value=Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -10,7 +12,9 @@ export function toImagePoint(clientX,clientY,rect,width,height) {
 }
 export function calibration(referencePx,knownUm) {
   if(!Number.isFinite(referencePx)||referencePx<=0||!Number.isFinite(knownUm)||knownUm<=0) throw new Error('Reference distance and known length must be positive.');
-  return knownUm/referencePx;
+  const scale=knownUm/referencePx;
+  if(!Number.isFinite(scale)||scale<=0) throw new Error('Calibration factor is outside the supported range.');
+  return scale;
 }
 export function pixelSize(value,unit='um') {
   if(!['um','nm'].includes(unit))throw new Error('Choose µm/px or nm/px.');
@@ -46,39 +50,138 @@ export function csv(rows,fields) {
   };
   return [fields.map(quote).join(','),...rows.map(row=>fields.map(field=>quote(row[field])).join(','))].join('\r\n');
 }
-export function validateSession(value) {
-  if(value?.version!==1||!Array.isArray(value.rows)||value.rows.length>10000)throw new Error('Unsupported or oversized session.');
-  if(!value.image||!/^data:image\/(png|jpeg);base64,/.test(value.image.src)||value.image.src.length>30000000)throw new Error('Session needs a valid PNG or JPEG image.');
-  const checkReference=(ref,scale,id)=>{
-    if(!ref||ref.image_id!==value.image.id||ref.calibration_id!==id)throw new Error('Calibration reference does not match the image or identifier.');
-    if(ref.method==='pixel_size'){
-      const expected=pixelSize(Number(ref.entered_pixel_size),ref.entered_unit);
-      if(Math.abs(expected-scale)>Math.max(1e-12,expected*1e-10))throw new Error('Scale does not match the recorded pixel size.');
-      return;
-    }
-    if(ref.method&&ref.method!=='reference_line')throw new Error('Unknown calibration method.');
-    const length=distance([Number(ref.x1_px),Number(ref.y1_px)],[Number(ref.x2_px),Number(ref.y2_px)]);
-    const expected=calibration(length,Number(ref.known_length_um));
-    if(Math.abs(expected-scale)>1e-10)throw new Error('Scale does not match the recorded reference.');
-  };
-  if(value.scale!==null&&value.scale!==undefined){
-    if(!Number.isFinite(value.scale)||value.scale<=0)throw new Error('Invalid active calibration.');
-    checkReference(value.reference,value.scale,value.calibrationId);
+// Validation never coerces missing scientific values into numeric zero.
+export function validateDimensions({ width, height }) {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||
+      width > LIMITS.side || height > LIMITS.side || width * height > LIMITS.pixels) {
+    throw new Error('Image dimensions exceed the supported 40 MP / 32767-pixel-side limits.');
   }
-  const ids=new Set();
-  for(const row of value.rows) {
-    if(!row.measurement_id||ids.has(row.measurement_id)) throw new Error('Missing or duplicate measurement ID.');
+  return { width, height };
+}
+
+function requiredText(value, label, max = 1000) {
+  if (typeof value !== 'string' || !value.trim() || value.length > max) {
+    throw new Error(`${label} must be nonempty text (at most ${max} characters).`);
+  }
+}
+
+function finiteNumber(value, label) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`${label} must be a finite JSON number, not null or text.`);
+  }
+}
+
+function positive(value, label) {
+  finiteNumber(value, label);
+  if (value <= 0) throw new Error(`${label} must be positive.`);
+}
+
+function sameNumber(actual, expected, label) {
+  finiteNumber(actual, label);
+  finiteNumber(expected, 'Computed ' + label);
+  const tolerance = Math.max(Number.MIN_VALUE, Math.abs(expected) * 1e-10);
+  if (Math.abs(actual - expected) > tolerance) throw new Error(`${label} is inconsistent with its recorded inputs.`);
+}
+
+export function validatePoint(x, y, dimensions) {
+  finiteNumber(x, 'X coordinate');
+  finiteNumber(y, 'Y coordinate');
+  if (x < 0 || y < 0 || x >= dimensions.width || y >= dimensions.height) {
+    throw new Error('Endpoint outside the original image.');
+  }
+}
+
+export function validateCalibration(ref, scale, id, imageId, dimensions) {
+  positive(scale, 'Calibration factor');
+  requiredText(id, 'Calibration ID');
+  if (!ref || typeof ref !== 'object' || Array.isArray(ref) ||
+      ref.image_id !== imageId || ref.calibration_id !== id) {
+    throw new Error('Calibration reference does not match the image or identifier.');
+  }
+  let expected;
+  if (ref.method === 'pixel_size') {
+    positive(ref.entered_pixel_size, 'Entered pixel size');
+    expected = pixelSize(ref.entered_pixel_size, ref.entered_unit);
+  } else {
+    if (ref.method && ref.method !== 'reference_line') throw new Error('Unknown calibration method.');
+    validatePoint(ref.x1_px, ref.y1_px, dimensions);
+    validatePoint(ref.x2_px, ref.y2_px, dimensions);
+    const length = distance([ref.x1_px, ref.y1_px], [ref.x2_px, ref.y2_px]);
+    positive(ref.known_length_um, 'Known reference length');
+    expected = calibration(length, ref.known_length_um);
+    if ('reference_distance_px' in ref) sameNumber(ref.reference_distance_px, length, 'Reference pixel distance');
+  }
+  positive(expected, 'Computed calibration factor');
+  sameNumber(scale, expected, 'Calibration factor');
+  if ('um_per_px' in ref) sameNumber(ref.um_per_px, expected, 'Reference calibration factor');
+  if ('source' in ref && typeof ref.source !== 'string') throw new Error('Calibration source must be text.');
+}
+
+export function observationOrigin(row) {
+  if (row.origin) return row.origin;
+  // Legacy classifications are assertions in the file, not proof of authorship.
+  return row.observer === 'AI_PREPARED_DEMONSTRATION' && row.quality === 'ILLUSTRATIVE_UNREVIEWED'
+    ? 'AI_PREPARED_EXAMPLE' : row.quality === 'USER_OBSERVED_UNREVIEWED' ? 'USER_OBSERVATION' : 'IMPORTED_UNVERIFIED';
+}
+
+export function validateObservation(row, { imageId, dimensions, version = 2 }) {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('Invalid observation record.');
+  for (const key of ['measurement_id', 'sample_id', 'image_id', 'cell_id', 'observer', 'source']) {
+    requiredText(row[key], key, key === 'source' ? 10000 : 1000);
+  }
+  requiredText(row.observed_at, 'Observation date');
+  if (!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(row.observed_at) ||
+      !Number.isFinite(Date.parse(row.observed_at)) ||
+      new Date(row.observed_at.slice(0, 10)).toISOString().slice(0, 10) !== row.observed_at.slice(0, 10)) {
+    throw new Error('Observation date must be a valid ISO date or timestamp with timezone.');
+  }
+  if (row.image_id !== imageId) throw new Error('Observation belongs to a different image.');
+  if (!['LENGTH', 'WIDTH'].includes(row.measurement_type)) throw new Error('Invalid measurement type.');
+  if ((version === 2 || row.origin !== undefined) &&
+      !['AI_PREPARED_EXAMPLE', 'USER_OBSERVATION', 'IMPORTED_UNVERIFIED'].includes(row.origin)) {
+    throw new Error('Invalid or missing observation origin.');
+  }
+  if ('notes' in row && (typeof row.notes !== 'string' || row.notes.length > 10000)) throw new Error('Observation notes must be text.');
+  validatePoint(row.x1_px, row.y1_px, dimensions);
+  validatePoint(row.x2_px, row.y2_px, dimensions);
+  const expected = distance([row.x1_px, row.y1_px], [row.x2_px, row.y2_px]);
+  sameNumber(row.distance_px, expected, 'Pixel distance');
+  if (row.um_per_px !== null && row.um_per_px !== '' && row.um_per_px !== undefined) {
+    positive(row.um_per_px, 'Saved calibration factor');
+    sameNumber(row.distance_um, expected * row.um_per_px, 'Physical distance');
+    let reference;
+    try { reference = typeof row.calibration_reference === 'string' ? JSON.parse(row.calibration_reference) : row.calibration_reference; }
+    catch { throw new Error('Invalid saved calibration JSON.'); }
+    validateCalibration(reference, row.um_per_px, row.calibration_id, imageId, dimensions);
+  } else {
+    for (const key of ['distance_um', 'calibration_id', 'calibration_reference']) {
+      if (row[key] !== null && row[key] !== '' && row[key] !== undefined) {
+        throw new Error('Physical values or calibration provenance require a saved calibration factor.');
+      }
+    }
+  }
+  return row;
+}
+
+export function validateSession(value, decodedDimensions) {
+  if (!value || ![1, 2].includes(value.version) || !Array.isArray(value.rows) || value.rows.length > LIMITS.rows) {
+    throw new Error('Unsupported session version or observation count (maximum 10000).');
+  }
+  if (!value.image || typeof value.image.src !== 'string' || !/^data:image\/(png|jpeg);base64,/.test(value.image.src)) {
+    throw new Error('Session needs a PNG or JPEG image.');
+  }
+  requiredText(value.image.id, 'Image ID');
+  const dimensions = validateDimensions(decodedDimensions || value.image.raster || value.image);
+  if (value.scale !== null && value.scale !== undefined) {
+    validateCalibration(value.reference, value.scale, value.calibrationId, value.image.id, dimensions);
+  } else if (value.reference != null || value.calibrationId != null) {
+    throw new Error('Active calibration provenance requires an active scale.');
+  }
+  const ids = new Set();
+  for (const row of value.rows) {
+    validateObservation(row, { imageId: value.image.id, dimensions, version: value.version });
+    if (ids.has(row.measurement_id)) throw new Error('Duplicate measurement ID.');
     ids.add(row.measurement_id);
-    if(!['LENGTH','WIDTH'].includes(row.measurement_type)||row.image_id!==value.image.id)throw new Error('Invalid measurement type or image association.');
-    const points=['x1_px','y1_px','x2_px','y2_px'].map(k=>Number(row[k]));
-    if(!points.every(Number.isFinite))throw new Error('Invalid endpoints.');
-    const expected=distance(points.slice(0,2),points.slice(2));
-    if(!Number.isFinite(Number(row.distance_px))||Math.abs(expected-Number(row.distance_px))>1e-7)throw new Error('A saved distance does not match its endpoints.');
-    if(row.um_per_px!==null&&row.um_per_px!==''&&row.um_per_px!==undefined) {
-      const scale=Number(row.um_per_px);
-      if(!Number.isFinite(scale)||scale<=0||!row.calibration_id||!Number.isFinite(Number(row.distance_um))||Math.abs(expected*scale-Number(row.distance_um))>1e-7)throw new Error('Invalid saved calibration.');
-      checkReference(JSON.parse(row.calibration_reference||'null'),scale,row.calibration_id);
-    } else if(row.distance_um!==null&&row.distance_um!==''&&row.distance_um!==undefined)throw new Error('Physical distance needs calibration.');
   }
   return value;
 }

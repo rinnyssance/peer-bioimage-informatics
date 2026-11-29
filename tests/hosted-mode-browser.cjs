@@ -1,0 +1,116 @@
+// Public-origin emulation serves the real production bytes locally; no deployment.
+const { chromium } = require(process.env.PEER_PLAYWRIGHT_PATH || "playwright");
+const fs = require("node:fs/promises"),
+  path = require("node:path"),
+  os = require("node:os"),
+  assert = require("node:assert/strict");
+(async () => {
+  const dist = path.resolve(__dirname, "../dist"),
+    output =
+      process.env.PEER_TEST_OUTPUT_DIR ||
+      (await fs.mkdtemp(path.join(os.tmpdir(), "peer-web-")));
+  await fs.mkdir(output, { recursive: true });
+  const browser = await chromium.launch({
+    headless: true,
+    ...(process.env.PEER_CHROME_PATH
+      ? { executablePath: process.env.PEER_CHROME_PATH }
+      : {}),
+  });
+  const result = {
+    passed: [],
+    pageErrors: [],
+    localAPIRequests: [],
+    deploymentPerformed: false,
+  };
+  try {
+    for (const mount of ["/", "/peer-bioimage-informatics/"]) {
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 1000 },
+      });
+      await context.route("https://peer-preview.invalid/**", async (route) => {
+        try {
+          let name = new URL(route.request().url()).pathname;
+          if (mount !== "/") name = "/" + name.slice(mount.length);
+          const file = path.resolve(
+            dist,
+            "." + (name === "/" ? "/index.html" : name),
+          );
+          if (!file.startsWith(dist + path.sep)) throw Error();
+          await route.fulfill({
+            body: await fs.readFile(file),
+            contentType:
+              {
+                ".html": "text/html",
+                ".js": "text/javascript",
+                ".css": "text/css",
+                ".json": "application/json",
+                ".png": "image/png",
+                ".svg": "image/svg+xml",
+                ".md": "text/plain",
+              }[path.extname(file)] || "application/octet-stream",
+          });
+        } catch {
+          await route.fulfill({ status: 404, body: "Not found" });
+        }
+      });
+      const page = await context.newPage();
+      page.on("pageerror", (e) => result.pageErrors.push(e.message));
+      page.on("request", (r) => {
+        if (/https?:\/\/(127\.0\.0\.1|localhost):4174/.test(r.url()))
+          result.localAPIRequests.push(r.url());
+      });
+      await page.goto(`https://peer-preview.invalid${mount}#/live`);
+      assert.ok(
+        (await page.locator("#peer-build").innerText()).includes(
+          "Peer Web · v0.2.0",
+        ),
+      );
+      assert.equal(await page.locator("#seg-run").isDisabled(), true);
+      assert.equal(await page.locator("#seg-health").count(), 0);
+      assert.ok(
+        (await page.locator("#seg-local-required").innerText()).includes(
+          "Peer Local installation required",
+        ),
+      );
+      assert.ok(
+        (
+          await page.locator("#seg-install-guide").getAttribute("href")
+        ).endsWith("docs/WINDOWS.md"),
+      );
+      assert.equal(await page.locator("#live-start").isEnabled(), true);
+      assert.equal(await page.locator("#tracking-source").isEnabled(), true);
+      await page.locator("#open-still-segmentation").click();
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 1000 });
+        assert.equal(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth > innerWidth,
+          ),
+          false,
+        );
+      }
+      if (mount === "/")
+        await page
+          .locator(".cell-segmentation")
+          .screenshot({
+            path: path.join(output, "peer-web-local-required.png"),
+          });
+      result.passed.push(
+        `${mount}: public mode explains installation, Python controls gated, browser controls retained, zero localhost API probes`,
+      );
+      await context.close();
+    }
+    assert.deepEqual(result.pageErrors, []);
+    assert.deepEqual(result.localAPIRequests, []);
+    await fs.writeFile(
+      path.join(output, "hosted-mode-results.json"),
+      JSON.stringify(result, null, 2),
+    );
+    console.log(JSON.stringify(result, null, 2));
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
