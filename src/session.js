@@ -1,6 +1,7 @@
 import { LIMITS, EXAMPLE_IDENTITY } from './session-limits.js';
 import { observationOrigin, validateDimensions, validateSession } from './core.js';
 import { validateDraft } from './drafts.js';
+import { validateDisplayRecipe } from './display-recipe.js';
 
 const SHA256 = /^[a-f0-9]{64}$/;
 export const sessionByteLength = text => new TextEncoder().encode(text).byteLength;
@@ -83,6 +84,7 @@ export async function openSession(text, decodeRaster) {
   let value;
   try { value = JSON.parse(text); } catch { throw new Error('Session is not valid JSON.'); }
   if (![1, 2].includes(value?.version)) throw new Error('Unsupported session version.');
+  if (value.display_recipe !== undefined) value.display_recipe = validateDisplayRecipe(value.display_recipe);
   const inspected = await inspectImage(value.image, decodeRaster, { requireDigests: value.version === 2, legacy: value.version === 1 });
   validateSession(value, inspected.image.raster);
   if (value.draft !== undefined) validateDraft(value.draft, inspected.image.raster);
@@ -95,6 +97,7 @@ export async function openSession(text, decodeRaster) {
 
 export async function serializeSession(value) {
   if (value.version !== 2) throw new Error('New exports must use session version 2.');
+  if (value.display_recipe !== undefined) validateDisplayRecipe(value.display_recipe);
   validateSession(value, value.image?.raster);
   if (value.rows.some(row => observationOrigin(row) === 'AI_PREPARED_EXAMPLE') && !value.image.example) {
     throw new Error('AI example observations require the pinned, content-verified example image.');

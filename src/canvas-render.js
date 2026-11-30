@@ -10,10 +10,24 @@ export function drawSpecimen(
     labels = true,
     selection = true,
     selectedId = null,
+    filter = "none",
+    split = false,
   },
 ) {
   ctx.clearRect(0, 0, bitmap.naturalWidth, bitmap.naturalHeight);
+  ctx.save();
+  ctx.filter = filter;
   ctx.drawImage(bitmap, 0, 0);
+  ctx.restore();
+  if (split) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, bitmap.naturalWidth / 2, bitmap.naturalHeight);
+    ctx.clip();
+    ctx.clearRect(0, 0, bitmap.naturalWidth, bitmap.naturalHeight);
+    ctx.drawImage(bitmap, 0, 0);
+    ctx.restore();
+  }
   if (!overlays) return;
   function line(a, b, color, dashed = false, selected = false) {
     ctx.strokeStyle = color;

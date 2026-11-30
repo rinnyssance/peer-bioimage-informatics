@@ -22,12 +22,11 @@ export function ThemeToggle() {
 }
 export function ResearchNavigation() {
   const views = [
-    ["workspace", "Research Workspace", "workspace"],
+    ["workspace", "Workspace", "workspace"],
     ["live", "Live Lab", "camera"],
-    ["observations", "Observations", "records"],
-    ["measurements", "Datasets", "dataset"],
-    ["specimens", "Specimens", "specimen"],
-    ["protocol", "Guidance", "guidance"],
+    ["measurements", "Analysis", "dataset"],
+    ["observations", "Records", "records"],
+    ["specimens", "Library", "specimen"],
   ];
   return (
     <nav aria-label="Main navigation">
@@ -48,9 +47,18 @@ export default function ResearchLayout({
   onSave,
   onOpen,
 }) {
-  const live = useLocation().pathname === "/live";
+  const { pathname } = useLocation();
+  const live = pathname === "/live";
   return (
-    <div className={live ? "peer-shell live-shell" : "peer-shell"}>
+    <div
+      className={
+        live
+          ? "peer-shell live-shell"
+          : pathname === "/workspace"
+            ? "peer-shell workspace-shell"
+            : "peer-shell"
+      }
+    >
       <a
         className="skip"
         href="#main"
@@ -74,6 +82,14 @@ export default function ResearchLayout({
           <span>A Closer Look at Life</span>
         </Link>
         <ResearchNavigation />
+        <Link
+          className="button peer-context-help"
+          to="/protocol"
+          data-view="protocol"
+          aria-label="Help and measurement guidance"
+        >
+          Help
+        </Link>
         <ThemeToggle />
       </header>
       <main id="main" tabIndex={-1}>

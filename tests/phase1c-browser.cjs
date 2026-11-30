@@ -367,10 +367,18 @@ function parseCSV(text) {
           );
           assert.equal(await page.locator("#pixel-size").isVisible(), true);
           assert.equal(await page.locator("#image-canvas").isVisible(), true);
-          const planned = page.getByRole("button", {
-            name: /AI segmentation.*Planned/i,
-          });
-          assert.equal(await planned.isDisabled(), true);
+          assert.equal(
+            await page
+              .getByRole("button", { name: "Segment active image" })
+              .isEnabled(),
+            true,
+          );
+          assert.equal(
+            await page
+              .getByRole("button", { name: /AI segmentation/i })
+              .count(),
+            0,
+          );
           results.viewports.push({
             base,
             width,
@@ -430,13 +438,11 @@ function parseCSV(text) {
       assert.equal(savedRow.um_per_px, "0.5");
       assert.equal(savedRow.notes, "Synthetic test note\nwith a second line");
       const emptySession = { ...baseline, rows: [] };
-      await page
-        .locator("#session-file")
-        .setInputFiles({
-          name: "synthetic-empty-session.json",
-          mimeType: "application/json",
-          buffer: Buffer.from(JSON.stringify(emptySession)),
-        });
+      await page.locator("#session-file").setInputFiles({
+        name: "synthetic-empty-session.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(emptySession)),
+      });
       await page.waitForFunction(
         () =>
           document.querySelectorAll("#observation-rows [data-remove]")

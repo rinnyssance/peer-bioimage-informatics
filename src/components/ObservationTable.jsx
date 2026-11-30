@@ -19,8 +19,7 @@ export default function ObservationTable({
     <section className="panel observation-panel">
       <div className="section-heading">
         <div>
-          <div className="eyebrow">OBSERVATION LOG</div>
-          <h2>Every measurement has a starting point.</h2>
+          <h2>Observations</h2>
         </div>
         <div className="button-row">
           <span className="badge" id="row-count">

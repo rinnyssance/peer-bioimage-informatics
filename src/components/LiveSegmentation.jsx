@@ -798,7 +798,12 @@ export default function LiveSegmentation({
       {slots.analysis &&
         into(
           <div hidden={!visible}>
-            <CandidateAnalysis cells={result?.cells} />
+            <CandidateAnalysis
+              cells={result?.cells}
+              selected={selected}
+              onSelect={select}
+              calibrated={Boolean(run.current?.calibration)}
+            />
           </div>,
           slots.analysis,
         )}

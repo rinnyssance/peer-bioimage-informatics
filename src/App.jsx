@@ -18,6 +18,15 @@ import MeasurementGuidance from "./components/MeasurementGuidance.jsx";
 import Sources from "./components/Sources.jsx";
 import SpecimenArchive from "./components/SpecimenArchive.jsx";
 import LiveLab from "./components/LiveLab.jsx";
+import CellSegmentation from "./components/CellSegmentation.jsx";
+import SpecimenLibrary from "./components/SpecimenLibrary.jsx";
+import { LabDialog } from "./components/LabUI.jsx";
+import ImageAdjustments from "./components/ImageAdjustments.jsx";
+import IntensityHistogram from "./components/IntensityHistogram.jsx";
+import { DEFAULT_RECIPE, displayFilter } from "./display-recipe.js";
+import { download, readDataURL } from "./browser-io.js";
+import { sha256 } from "./session.js";
+import { RELEASE_VERSION } from "./runtime-mode.js";
 import { Tabs } from "./components/InterfaceElements.jsx";
 
 export default function App() {
@@ -25,7 +34,13 @@ export default function App() {
     { pathname } = useLocation();
   const active = pathname.slice(1) || "workspace";
   const [liveVisited, setLiveVisited] = useState(false);
-  useEffect(() => { if (active === 'live') setLiveVisited(true); }, [active]);
+  const [savingSpecimen, setSavingSpecimen] = useState(false);
+  const [segmentOpen, setSegmentOpen] = useState(false);
+  const [comparison, setComparison] = useState("processed");
+  const [resultsHeight, setResultsHeight] = useState(185);
+  useEffect(() => {
+    if (active === "live") setLiveVisited(true);
+  }, [active]);
   const wb = usePeerWorkbench(() => navigate("/workspace")),
     { model } = wb;
   const imageFile = useRef(null),
@@ -40,7 +55,8 @@ export default function App() {
     setSelectedId(null);
     setInspectorTab("measure");
     setCanvasTool("measure");
-  }, [model.image?.id]);
+    setComparison("processed");
+  }, [model.imageLoadId]);
   const chooseImage = () => imageFile.current.click(),
     chooseSession = () => sessionFile.current.click();
   const receiveFile = (handler) => (event) => {
@@ -75,6 +91,52 @@ export default function App() {
     setInspectorTab("measure");
     wb.selectPoint(value);
   };
+  const recipe = model.displayRecipe ?? DEFAULT_RECIPE;
+  async function exportDerivative() {
+    try {
+      const { bitmap, image } = model;
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.naturalWidth;
+      canvas.height = bitmap.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.filter = displayFilter(recipe);
+      ctx.drawImage(bitmap, 0, 0);
+      const blob = await new Promise((resolve, reject) =>
+        canvas.toBlob(
+          (value) =>
+            value ? resolve(value) : reject(new Error("Could not encode PNG.")),
+          "image/png",
+        ),
+      );
+      const derivative = {
+        version: 1,
+        purpose: "Display derivative",
+        software: `Peer ${RELEASE_VERSION} · Canvas 2D`,
+        source_id: image.id,
+        source_sha256: image.encoded_sha256,
+        operations: [
+          "brightness",
+          "contrast",
+          "saturation",
+          "grayscale",
+          "invert",
+        ],
+        recipe,
+        sha256: await sha256(await blob.arrayBuffer()),
+        png: await readDataURL(blob),
+      };
+      download(
+        JSON.stringify(derivative, null, 2),
+        "peer-display-derivative.json",
+        "application/json",
+      );
+    } catch (error) {
+      wb.announce(
+        "Could not export the display derivative: " + error.message,
+        true,
+      );
+    }
+  }
   return (
     <>
       {(pathname === "/" ||
@@ -104,21 +166,28 @@ export default function App() {
           id="workspace"
           className="view"
           hidden={active !== "workspace"}
+          style={{ "--workspace-results-height": `${resultsHeight}px` }}
         >
           <div className="page-heading workspace-heading">
             <div>
-              <div className="eyebrow">PEER / IMAGE MEASUREMENT</div>
               <h1>Research Workspace</h1>
-              <p>
-                Inspect microscopy images, measure structures, and preserve the
-                evidence.
-              </p>
             </div>
-            <SessionControls
-              onOpen={chooseSession}
-              onUpload={chooseImage}
-              busy={model.loading}
-            />
+            <div className="heading-actions">
+              <SessionControls
+                onOpen={chooseSession}
+                onUpload={chooseImage}
+                busy={model.loading}
+              />
+              <Link className="button" to="/specimens">
+                From Library
+              </Link>
+              <button
+                onClick={() => setSavingSpecimen(true)}
+                disabled={!model.bitmap || model.loading}
+              >
+                Save to Library
+              </button>
+            </div>
           </div>
           <div className="workspace-grid">
             <SpecimenCanvas
@@ -132,17 +201,33 @@ export default function App() {
               tool={canvasTool}
               onTool={setCanvasTool}
               announce={wb.announce}
+              filter={
+                comparison === "original" ? "none" : displayFilter(recipe)
+              }
+              split={comparison === "split"}
             />
             <WorkflowRail
               wb={wb}
               onUpload={chooseImage}
               onMeasure={measure}
               onRecords={() => navigate("/observations")}
+              onSegment={() => setSegmentOpen(true)}
             />
             <aside
               className="inspector"
               aria-label="Measurements and selected observations"
             >
+              {model.bitmap && (
+                <ImageAdjustments
+                  key={model.imageLoadId}
+                  recipe={recipe}
+                  onChange={wb.setDisplayRecipe}
+                  compare={comparison}
+                  onCompare={setComparison}
+                  onExport={exportDerivative}
+                />
+              )}
+              {model.bitmap && <IntensityHistogram bitmap={model.bitmap} />}
               <CalibrationPanel
                 model={model}
                 onField={wb.setField}
@@ -196,18 +281,29 @@ export default function App() {
               </section>
             </aside>
           </div>
-          <div className="workspace-record-link">
-            <Link to="/observations">Open searchable observation records</Link>
-            <span>Review notes, saved scales and source provenance.</span>
-          </div>
-          <ObservationTable
-            model={model}
-            onRemove={wb.removeObservation}
-            onExport={wb.exportObservations}
-            onSaveSession={wb.saveSession}
-            onInspect={inspect}
-            selectedId={selected?.measurement_id}
-          />
+          <details className="workspace-results" open>
+            <summary>Measurements · {model.rows.length}</summary>
+            <label className="workspace-drawer-size">
+              Drawer height
+              <input
+                type="range"
+                min="110"
+                max="320"
+                value={resultsHeight}
+                onChange={(event) =>
+                  setResultsHeight(Number(event.target.value))
+                }
+              />
+            </label>
+            <ObservationTable
+              model={model}
+              onRemove={wb.removeObservation}
+              onExport={wb.exportObservations}
+              onSaveSession={wb.saveSession}
+              onInspect={inspect}
+              selectedId={selected?.measurement_id}
+            />
+          </details>
         </section>
         <ObservationRecords
           active={active === "observations"}
@@ -224,17 +320,52 @@ export default function App() {
           model={model}
           announce={wb.announce}
         />
+        <SpecimenLibrary
+          active={active === "specimens"}
+          saving={savingSpecimen}
+          onClose={() => setSavingSpecimen(false)}
+          wb={wb}
+        />
         <SpecimenArchive
           active={active === "specimens"}
           onUpload={chooseImage}
           onExample={wb.openExample}
         />
         <MeasurementGuidance active={active === "protocol"} />
-        {(liveVisited || active === 'live') && <LiveLab
-          active={active === "live"}
-          onTransfer={wb.openImage}
-          transferring={model.loading}
-        />}
+        {(liveVisited || active === "live") && (
+          <LiveLab
+            active={active === "live"}
+            onTransfer={wb.openImage}
+            transferring={model.loading}
+          />
+        )}
+        {segmentOpen && model.image && (
+          <LabDialog
+            title="Segment active specimen"
+            open
+            onClose={() => setSegmentOpen(false)}
+          >
+            <CellSegmentation
+              key={model.image.encoded_sha256}
+              active
+              workspaceImage={model.image}
+              workspaceCalibration={
+                model.scale == null
+                  ? null
+                  : {
+                      um_per_px: model.scale,
+                      reference:
+                        model.reference?.source ||
+                        model.reference?.method ||
+                        "Imported session scale",
+                      calibration_id: model.calibrationId,
+                      provenance: model.reference,
+                    }
+              }
+              idPrefix="workspace-"
+            />
+          </LabDialog>
+        )}
         <Sources active={active === "sources"} />
       </ResearchLayout>
       <input

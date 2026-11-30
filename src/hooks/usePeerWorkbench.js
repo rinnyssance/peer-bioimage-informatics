@@ -55,6 +55,7 @@ function sessionOf(state) {
     image: { ...state.image, raster: { ...state.image.raster } },
     scale: state.scale,
     calibrationId: state.calibrationId,
+    ...(state.displayRecipe && { display_recipe: state.displayRecipe }),
     reference: state.reference ? structuredClone(state.reference) : null,
     rows: state.rows.map((row) => ({ ...row, origin: observationOrigin(row) })),
     draft: draftOf(state),
@@ -247,12 +248,14 @@ export function usePeerWorkbench(onImageOpened) {
           ...state,
           image: inspected.image,
           bitmap: inspected.bitmap,
+          imageLoadId: (state.imageLoadId ?? 0) + 1,
           rows,
           points: session?.draft?.points.map((point) => [...point]) ?? [],
           form: { ...form },
           scale,
           reference,
           calibrationId: session?.calibrationId ?? null,
+          displayRecipe: session?.display_recipe,
           dirty: false,
           revision: state.revision + 1,
           loading: false,
@@ -323,6 +326,7 @@ export function usePeerWorkbench(onImageOpened) {
       if (result.newUpload) edit((state) => state);
       onImageOpened();
       announce(result.inspected.warning || message);
+      return true;
     } catch (error) {
       if (request === imageRequest.current)
         announce(failurePrefix + error.message, true);
@@ -654,6 +658,8 @@ export function usePeerWorkbench(onImageOpened) {
     clearCalibration,
     saveMeasurement,
     saveSession,
+    librarySession: () => serializeSession(sessionOf(latest.current)),
+    setDisplayRecipe: (displayRecipe) => edit((state) => ({ ...state, displayRecipe })),
     recoverDraft,
     discardDraft,
     removeObservation: (id) => {

@@ -9,8 +9,12 @@ import { captureSource, mediaExtension } from "../live-media.js";
 import { download } from "../browser-io.js";
 import { LIMITS } from "../session-limits.js";
 import { supportsLocalEngine } from "../runtime-mode.js";
+import ImageAdjustments from "./ImageAdjustments.jsx";
+import { DEFAULT_RECIPE, displayFilter } from "../display-recipe.js";
 const stamp = (value) => value.replace(/[:.]/g, "-");
 export default function LiveLab({ active, onTransfer, transferring }) {
+  const [recipe, setRecipe] = useState(DEFAULT_RECIPE);
+  const [comparison, setComparison] = useState("processed");
   const lab = useLiveLab(active),
     stillURL = useObjectURL(lab.still?.blob),
     clipURL = useObjectURL(lab.clip?.blob);
@@ -293,6 +297,12 @@ export default function LiveLab({ active, onTransfer, transferring }) {
               onLoadedData={lab.frameReady}
               onResize={lab.refreshDiagnostics}
               aria-label="Original microscope camera preview"
+              style={{
+                filter:
+                  mode === "observation" && comparison === "processed"
+                    ? displayFilter(recipe)
+                    : "none",
+              }}
             />
             <canvas
               ref={trackingOverlay}
@@ -363,6 +373,13 @@ export default function LiveLab({ active, onTransfer, transferring }) {
           <div className="lab-side-scroll" hidden={sideTab !== "controls"}>
             {mode === "observation" && (
               <div className="lab-observe-controls">
+                <ImageAdjustments
+                  live
+                  recipe={recipe}
+                  onChange={setRecipe}
+                  compare={comparison}
+                  onCompare={setComparison}
+                />
                 <h2>Observation</h2>
                 <p>
                   Original camera feed. Capture an image for manual measurements

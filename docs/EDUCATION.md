@@ -35,3 +35,27 @@ MIT applies to Peer-authored work. OpenCV/TechStark, scikit-image and other depe
 Preserve originals, hashes, calibration, acquisition/source time basis, parameter sets, engine versions and untouched/corrected masks separately. A hash is not proof of authorship or biological identity. Exported private sessions, microscope images, recordings, new annotations, weights and reports stay outside public repository/build inputs. The explicit allowlist is the publication boundary; ignore rules and credential-pattern scans do not replace content review.
 
 See [measurement protocol](../research/collection/PROTOCOL.md), [tracking study guide](TRACKING.md), [watershed methodology](SEGMENTATION.md), [Windows setup](WINDOWS.md) and [future research roadmap](ROADMAP.md).
+# Unified workstation exercises
+
+Save an open microscopy image to Library, then reopen it after a reload. In
+`src/specimen-library.js`, trace how an IndexedDB transaction writes the small
+searchable catalog entry and the validated session together. Explain why a
+failed write should leave neither record behind. Export the session before
+clearing browser storage or switching to a new origin.
+
+Compare the encoded-image SHA-256, calibration reference and measurement rows
+in an export before and after reopening. The session preserves the full image.
+The Library thumbnail is a convenience preview. Try saving two sessions of
+the same image under different collection names and explain why an image hash
+and a Library entry ID serve different purposes.
+
+Open **Segment active image** in Workspace. Trace the original image bytes into
+the loopback watershed request in `CellSegmentation.jsx`. Compare results
+after changing the intensity channel. The original raster and manual endpoint
+coordinates stay fixed. Candidate regions require independent review.
+
+Change brightness or invert the preview, then use Original and Split to compare
+the same region. Open the derivative JSON and check the operation order,
+parameter values and source hash. Undo and redo an adjustment, save the
+specimen, and confirm the final recipe survives reopening. Use the original
+image and its independent calibration for quantitative measurements.

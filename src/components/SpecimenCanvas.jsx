@@ -133,6 +133,8 @@ export default function SpecimenCanvas({
   tool,
   onTool,
   announce,
+  filter,
+  split,
 }) {
   const { bitmap, image, rows, points, scale } = model;
   const canvasRef = useRef(null),
@@ -142,7 +144,7 @@ export default function SpecimenCanvas({
     pan = useRef(null);
   const [zoom, setZoom] = useState(1),
     [overlays, setOverlays] = useState(true),
-    [labels, setLabels] = useState(true),
+    [labels, setLabels] = useState(false),
     [selection, setSelection] = useState(true);
   const [coordinate, setCoordinate] = useState(null),
     [dragging, setDragging] = useState(false),
@@ -203,8 +205,21 @@ export default function SpecimenCanvas({
         labels,
         selection,
         selectedId,
+        filter: overlays ? filter : "none",
+        split: overlays && split,
       });
-  }, [bitmap, rows, points, zoom, overlays, labels, selection, selectedId]);
+  }, [
+    bitmap,
+    rows,
+    points,
+    zoom,
+    overlays,
+    labels,
+    selection,
+    selectedId,
+    filter,
+    split,
+  ]);
   function eventPoint(event) {
     return toImagePoint(
       event.clientX,

@@ -4,6 +4,7 @@ import {
   CandidateAnalysis,
   RegionInspector,
 } from "./LabUI.jsx";
+import { imageBytes } from "../session.js";
 import { fittedPoint } from "../live-segmentation.js";
 import React, { useEffect, useRef, useState } from "react";
 import { download, readDataURL, assetPath } from "../browser-io.js";
@@ -68,9 +69,28 @@ export default function CellSegmentation({
   still,
   slots = {},
   onInspect,
+  workspaceImage,
+  workspaceCalibration,
+  idPrefix = "",
 }) {
   const local = supportsLocalEngine(window.location);
-  const [source, setSource] = useState(null),
+  const [source, setSource] = useState(() =>
+      workspaceImage
+        ? {
+            blob: new Blob([imageBytes(workspaceImage.src)], {
+              type: workspaceImage.src.startsWith("data:image/png;")
+                ? "image/png"
+                : "image/jpeg",
+            }),
+            name: workspaceImage.name,
+            metadata: {
+              image_id: workspaceImage.id,
+              attribution: workspaceImage.source ?? null,
+              input: "original",
+            },
+          }
+        : null,
+    ),
     [parameters, setParameters] = useState({ ...presets.interiors }),
     [result, setResult] = useState(null),
     [view, setView] = useState("overlay"),
@@ -182,7 +202,9 @@ export default function CellSegmentation({
       const imagePNG = input.toDataURL("image/png");
       input.width = 0;
       let calibration = null;
-      if (scale !== "") {
+      if (workspaceImage) {
+        calibration = workspaceCalibration ?? null;
+      } else if (scale !== "") {
         const n = Number(scale);
         if (!Number.isFinite(n) || n <= 0 || !reference.trim())
           throw Error(
@@ -357,10 +379,10 @@ export default function CellSegmentation({
     return (
       <section
         className="panel cell-segmentation"
-        aria-labelledby="seg-heading"
+        aria-labelledby={idPrefix + "seg-heading"}
       >
-        <h2 id="seg-heading">Still-frame cell segmentation</h2>
-        <p id="seg-local-required" className="callout">
+        <h2 id={idPrefix + "seg-heading"}>Still-frame cell segmentation</h2>
+        <p id={idPrefix + "seg-local-required"} className="callout">
           <strong>Peer Local installation required.</strong> Watershed runs in a
           local Python process. Peer Web does not connect to Python on your
           computer. Camera capture, manual measurements and experimental OpenCV
@@ -382,7 +404,7 @@ export default function CellSegmentation({
         </ol>
         <p>
           <a
-            id="seg-install-guide"
+            id={idPrefix + "seg-install-guide"}
             href={assetPath("docs/WINDOWS.md")}
             target="_blank"
             rel="noreferrer"
@@ -390,7 +412,7 @@ export default function CellSegmentation({
             Windows installation and startup guide
           </a>
         </p>
-        <button id="seg-run" disabled>
+        <button id={idPrefix + "seg-run"} disabled>
           Segmentation requires Peer Local
         </button>
         <p className="fine">
@@ -400,7 +422,10 @@ export default function CellSegmentation({
       </section>
     );
   return (
-    <section className="panel cell-segmentation" aria-labelledby="seg-heading">
+    <section
+      className="panel cell-segmentation"
+      aria-labelledby={idPrefix + "seg-heading"}
+    >
       {slots.viewport &&
         !source &&
         into(
@@ -414,8 +439,8 @@ export default function CellSegmentation({
           slots.viewport,
         )}
       <div className="section-heading">
-        <h2 id="seg-heading">Still-frame cell segmentation</h2>
-        <span id="seg-status" className="badge" role="status">
+        <h2 id={idPrefix + "seg-heading"}>Still-frame cell segmentation</h2>
+        <span id={idPrefix + "seg-status"} className="badge" role="status">
           {status.toUpperCase()}
         </span>
       </div>
@@ -425,9 +450,9 @@ export default function CellSegmentation({
         is not a whole-cell boundary. This engine does not establish specimen
         identity.
       </p>
-      <div className="button-row">
+      <div className="button-row" hidden={Boolean(workspaceImage)}>
         <button
-          id="seg-use-still"
+          id={idPrefix + "seg-use-still"}
           disabled={!still || busy}
           onClick={() =>
             choose(still.blob, "Latest microscope capture", still.metadata)
@@ -435,13 +460,13 @@ export default function CellSegmentation({
         >
           Use latest captured frame
         </button>
-        <button id="seg-example" disabled={busy} onClick={example}>
+        <button id={idPrefix + "seg-example"} disabled={busy} onClick={example}>
           Load credited microscopy example
         </button>
         <label className="button">
           Open still image
           <input
-            id="seg-file"
+            id={idPrefix + "seg-file"}
             type="file"
             accept="image/png,image/jpeg,image/webp"
             disabled={busy}
@@ -457,16 +482,16 @@ export default function CellSegmentation({
           />
         </label>
       </div>
-      <p className="fine" id="seg-source">
+      <p className="fine" id={idPrefix + "seg-source"}>
         {source
           ? source.name
           : "No segmentation source selected. Capture a frame or open an image."}{" "}
       </p>
       <div className="button-row">
-        <button id="seg-health" onClick={check}>
+        <button id={idPrefix + "seg-health"} onClick={check}>
           Check local engine
         </button>
-        <span id="seg-health-status" role="status">
+        <span id={idPrefix + "seg-health-status"} role="status">
           {health}
         </span>
       </div>
@@ -475,7 +500,7 @@ export default function CellSegmentation({
         <label>
           Specimen feature preset
           <select
-            id="seg-preset"
+            id={idPrefix + "seg-preset"}
             disabled={busy}
             value={parameters.preset}
             onChange={(e) => setParameters({ ...presets[e.target.value] })}
@@ -493,7 +518,7 @@ export default function CellSegmentation({
           <label>
             Intensity channel
             <select
-              id="seg-channel"
+              id={idPrefix + "seg-channel"}
               disabled={busy}
               value={parameters.channel}
               onChange={(e) =>
@@ -523,7 +548,7 @@ export default function CellSegmentation({
             <label key={key}>
               {name}
               <input
-                id={`seg-${key}`}
+                id={`${idPrefix}seg-${key}`}
                 type="number"
                 min={min}
                 max={max}
@@ -541,7 +566,7 @@ export default function CellSegmentation({
           ))}
           <label>
             <input
-              id="seg-exclude-border"
+              id={idPrefix + "seg-exclude-border"}
               type="checkbox"
               checked={parameters.exclude_border}
               disabled={busy}
@@ -565,7 +590,7 @@ export default function CellSegmentation({
       </details>
       <div className="button-row">
         <button
-          id="seg-run"
+          id={idPrefix + "seg-run"}
           className="primary"
           disabled={!sourceURL || busy}
           onClick={run}
@@ -573,7 +598,7 @@ export default function CellSegmentation({
           {busy ? "Segmenting locally…" : "Segment still frame"}
         </button>
         <button
-          id="seg-cancel"
+          id={idPrefix + "seg-cancel"}
           disabled={!busy}
           onClick={() => {
             generation.current++;
@@ -587,7 +612,7 @@ export default function CellSegmentation({
           <div hidden={slots.visible === false}>
             {" "}
             <button
-              id="seg-export"
+              id={idPrefix + "seg-export"}
               disabled={!result || busy}
               onClick={() =>
                 download(
@@ -599,11 +624,15 @@ export default function CellSegmentation({
             >
               Export originals + masks + provenance
             </button>
-            <button id="seg-csv" disabled={!result || busy} onClick={exportCSV}>
+            <button
+              id={idPrefix + "seg-csv"}
+              disabled={!result || busy}
+              onClick={exportCSV}
+            >
               Export cell-candidate CSV
             </button>
             <button
-              id="seg-mask"
+              id={idPrefix + "seg-mask"}
               disabled={!result || busy}
               onClick={() => {
                 const a = document.createElement("a");
@@ -619,13 +648,13 @@ export default function CellSegmentation({
         )}{" "}
       </div>
       {error && (
-        <p id="seg-error" className="callout error" role="alert">
+        <p id={idPrefix + "seg-error"} className="callout error" role="alert">
           {error}
         </p>
       )}
       {result && (
         <>
-          <p id="seg-count" className="mono" role="status">
+          <p id={idPrefix + "seg-count"} className="mono" role="status">
             {result.count} candidate instances · {result.foreground_components}{" "}
             foreground components · {result.seeds} seeds ·{" "}
             {(result.foreground_fraction * 100).toFixed(1)}% foreground
@@ -635,7 +664,7 @@ export default function CellSegmentation({
             temporal identities. All candidates require manual review. Mask
             geometry is on the unchanged original pixel grid.
           </p>
-          <ul id="seg-warnings">
+          <ul id={idPrefix + "seg-warnings"}>
             {result.warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
@@ -648,7 +677,7 @@ export default function CellSegmentation({
             <label>
               Image view
               <select
-                id="seg-view"
+                id={idPrefix + "seg-view"}
                 value={view}
                 onChange={(e) => setView(e.target.value)}
                 disabled={!result}
@@ -670,7 +699,7 @@ export default function CellSegmentation({
             <label>
               Boundary opacity · {Math.round(opacity * 100)}%
               <input
-                id="seg-opacity"
+                id={idPrefix + "seg-opacity"}
                 type="range"
                 min="0"
                 max="1"
@@ -682,7 +711,7 @@ export default function CellSegmentation({
             <label>
               Select candidate cell/region
               <select
-                id="seg-selected"
+                id={idPrefix + "seg-selected"}
                 value={selected}
                 disabled={!result}
                 onChange={(e) => setSelected(Number(e.target.value))}
@@ -699,7 +728,7 @@ export default function CellSegmentation({
           {into(
             <div className="seg-image-stage" hidden={slots.visible === false}>
               <canvas
-                id="seg-canvas"
+                id={idPrefix + "seg-canvas"}
                 ref={canvas}
                 onClick={(e) => {
                   if (!result || !labels.current) return;
@@ -721,7 +750,7 @@ export default function CellSegmentation({
             slots.viewport,
           )}
           {cell && (
-            <p id="seg-cell-details" className="callout">
+            <p id={idPrefix + "seg-cell-details"} className="callout">
               Selected candidate {cell.id} · {cell.area_px2} original px² ·
               centroid {cell.x_px.toFixed(2)}, {cell.y_px.toFixed(2)} px.{" "}
               {cell.review.join("; ")}.
@@ -737,6 +766,17 @@ export default function CellSegmentation({
         Existing measurement sessions and tracking exports remain separate.
         Current form edits do not change the preserved result until rerun.
       </p>
+      {workspaceImage && result && (
+        <details>
+          <summary>Candidate analytics</summary>
+          <CandidateAnalysis
+            cells={result.cells}
+            selected={selected}
+            onSelect={setSelected}
+            calibrated={Boolean(saved.current?.calibration)}
+          />
+        </details>
+      )}
       {slots.measurements &&
         into(
           <div hidden={!slots.visible}>
@@ -754,7 +794,15 @@ export default function CellSegmentation({
       {slots.analysis &&
         into(
           <div hidden={!slots.visible}>
-            <CandidateAnalysis cells={result?.cells} />
+            <CandidateAnalysis
+              cells={result?.cells}
+              selected={selected}
+              calibrated={Boolean(saved.current?.calibration)}
+              onSelect={(id) => {
+                setSelected(id);
+                onInspect?.();
+              }}
+            />
           </div>,
           slots.analysis,
         )}
@@ -767,7 +815,7 @@ export default function CellSegmentation({
         )}
       <label>
         <input
-          id="seg-labels"
+          id={idPrefix + "seg-labels"}
           type="checkbox"
           checked={showLabels}
           onChange={(e) => setShowLabels(e.target.checked)}
@@ -781,7 +829,7 @@ export default function CellSegmentation({
             <label>
               Optional µm/original pixel
               <input
-                id="seg-scale"
+                id={idPrefix + "seg-scale"}
                 type="number"
                 step="any"
                 value={scale}
@@ -792,7 +840,7 @@ export default function CellSegmentation({
             <label>
               Calibration reference
               <input
-                id="seg-calibration-reference"
+                id={idPrefix + "seg-calibration-reference"}
                 value={reference}
                 maxLength={1000}
                 disabled={busy}

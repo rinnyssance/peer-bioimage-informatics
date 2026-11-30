@@ -2,9 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { observationOrigin } from "../core.js";
 import { number } from "../browser-io.js";
 import { Icon } from "./InterfaceElements.jsx";
-import { Link } from "react-router-dom";
 
-export default function WorkflowRail({ wb, onUpload, onMeasure, onRecords }) {
+export default function WorkflowRail({
+  wb,
+  onUpload,
+  onMeasure,
+  onRecords,
+  onSegment,
+}) {
   const { model } = wb;
   const [step, setStep] = useState("measure");
   useEffect(() => setStep("measure"), [model.image?.id]);
@@ -61,29 +66,14 @@ export default function WorkflowRail({ wb, onUpload, onMeasure, onRecords }) {
           <Icon name="ruler" />
           Manual measure
         </button>
-        <Link className="analysis-tool" to="/live">
-          <Icon name="boundary" />
-          Still-frame watershed · Live Lab
-        </Link>
         <button
           className="analysis-tool"
-          disabled
-          aria-describedby="unavailable-tools-note"
-        >
-          <Icon name="spark" />
-          AI segmentation <span className="planned-badge">Planned</span>
-        </button>
-        <button
-          className="analysis-tool"
-          disabled
-          aria-describedby="unavailable-tools-note"
+          onClick={onSegment}
+          disabled={!model.image || model.loading}
         >
           <Icon name="boundary" />
-          Boundary editing <span className="planned-badge">Planned</span>
+          Segment active image
         </button>
-        <p id="unavailable-tools-note" className="fine">
-          Planned tools are unavailable. No model is loaded.
-        </p>
       </section>
       <ActiveImage model={model} />
     </aside>
