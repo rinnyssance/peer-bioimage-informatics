@@ -169,3 +169,23 @@ test("candidate and invalid-coordinate limits fail explicitly", () => {
   assert.throws(() => t.update(Array.from({ length: 101 }, (_, i) => d(i))));
   assert.throws(() => t.update([d(NaN)]));
 });
+
+test("pinned OpenCV channel selection extracts red without assuming unavailable APIs", () => {
+  const data = new Uint8ClampedArray(16 * 16 * 4);
+  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  for (let y = 4; y < 10; y++)
+    for (let x = 4; x < 10; x++) data[(y * 16 + x) * 4] = 255;
+  const image = { width: 16, height: 16, data };
+  for (const channel of ["red", "green", "blue", "gray"]) {
+    const objects = detectContours(cv, image, 16, 16, {
+      ...DEFAULT_TRACKING,
+      darkObjects: false,
+      channel,
+      threshold: 100,
+      minArea: 1,
+      maxArea: 1000,
+      excludeBorder: true,
+    });
+    assert.equal(objects.length, channel === "red" ? 1 : 0);
+  }
+});

@@ -31,15 +31,49 @@ export function detectContours(
       mask = own(new cv.Mat()),
       contours = own(new cv.MatVector()),
       hierarchy = own(new cv.Mat());
-    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    if (p.channel === "gray") cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    else {
+      // The pinned OpenCV.js build exposes split(), not extractChannel().
+      const planes = own(new cv.MatVector());
+      cv.split(src, planes);
+      const plane = own(
+        planes.get(["red", "green", "blue"].indexOf(p.channel)),
+      );
+      plane.copyTo(gray);
+    }
     gray.convertTo(adjusted, cv.CV_8U, p.contrast, p.brightness);
-    cv.threshold(
-      adjusted,
-      mask,
-      p.threshold,
-      255,
-      p.darkObjects ? cv.THRESH_BINARY_INV : cv.THRESH_BINARY,
-    );
+    if (p.thresholdMode === "adaptive")
+      cv.adaptiveThreshold(
+        adjusted,
+        mask,
+        255,
+        cv.ADAPTIVE_THRESH_GAUSSIAN_C,
+        p.darkObjects ? cv.THRESH_BINARY_INV : cv.THRESH_BINARY,
+        35,
+        3,
+      );
+    else
+      cv.threshold(
+        adjusted,
+        mask,
+        p.threshold,
+        255,
+        (p.darkObjects ? cv.THRESH_BINARY_INV : cv.THRESH_BINARY) |
+          (p.thresholdMode === "otsu" ? cv.THRESH_OTSU : 0),
+      );
+    for (const [radius, mode] of [
+      [p.openRadius, cv.MORPH_OPEN],
+      [p.closeRadius, cv.MORPH_CLOSE],
+    ])
+      if (radius) {
+        const kernel = own(
+          cv.getStructuringElement(
+            cv.MORPH_ELLIPSE,
+            new cv.Size(2 * radius + 1, 2 * radius + 1),
+          ),
+        );
+        cv.morphologyEx(mask, mask, mode, kernel);
+      }
     cv.findContours(
       mask,
       contours,
@@ -53,6 +87,7 @@ export function detectContours(
     if (diagnostics) {
       diagnostics.raw_contours = contours.size();
       diagnostics.rejected_area = 0;
+      diagnostics.rejected_border = 0;
       diagnostics.width = image.width;
       diagnostics.height = image.height;
       diagnostics.preprocessed = new Uint8Array(adjusted.data);
@@ -63,6 +98,19 @@ export function detectContours(
     for (let i = 0; i < contours.size(); i++) {
       const contour = contours.get(i);
       try {
+        if (
+          p.excludeBorder &&
+          Array.from({ length: contour.rows }, (_, j) => [
+            contour.data32S[j * 2],
+            contour.data32S[j * 2 + 1],
+          ]).some(
+            ([x, y]) =>
+              x <= 0 || y <= 0 || x >= image.width - 1 || y >= image.height - 1,
+          )
+        ) {
+          if (diagnostics) diagnostics.rejected_border++;
+          continue;
+        }
         const area = cv.contourArea(contour) * sx * sy;
         if (area < p.minArea || area > p.maxArea) {
           if (diagnostics) diagnostics.rejected_area++;

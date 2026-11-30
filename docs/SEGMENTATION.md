@@ -6,7 +6,7 @@ This phase adds visible processing evidence and a CPU-only **scikit-image instan
 
 See [Windows installation and startup](WINDOWS.md). `Start-Peer.ps1 -Install` prepares a pinned isolated Python3.12 environment and a verified frontend, then launches localhost4173 plus Python4174. Subsequent starts use `Start-Peer.ps1`. For manual development, localhost4173/4183 are the approved API origins. Public Peer Web explains this installation requirement and does not probe localhost. No API security rule is relaxed for hosted pages.
 
-The visible interface version is v0.2.0, Experimental Research Preview; the scientific engine version remains `peer-watershed-2026-11-29.1` for reproducibility. OpenCV.js tracking needs no Python process. Still watershed needs the additional local CPU process, without a GPU or model weights.
+The visible interface version is v0.2.0, Experimental Research Preview; the scientific local development engine version is `peer-watershed-live-2026-11-29.2` for reproducibility. OpenCV.js tracking needs no Python process. Still watershed needs the additional local CPU process, without a GPU or model weights.
 
 ## Diagnosing a zero contour result
 
@@ -75,3 +75,5 @@ npm run test:boundary-browser
 ```
 
 The real-image browser acceptance invokes the actual Python API and verifies masks, views, IDs, selection, opacity and responsive rendering. Extra local evidence uses the microscope frame and a genuine CTC video when their explicit test paths are supplied. Synthetic regression tests remain useful, but are not the acceptance evidence for biological boundaries.
+
+For the development branch's local live-sampling capabilities, see [Live Segmentation](LIVE_SEGMENTATION.md). The published v0.2.0 tag remains unchanged.

@@ -21,7 +21,9 @@
     "test:tracking-browser": "node tests/tracking-browser.cjs",
     "test:boundary-browser": "node tests/boundary-browser.cjs",
     "test:mode": "node --test src/runtime-mode.test.mjs",
-    "test:hosted-browser": "node tests/hosted-mode-browser.cjs"
+    "test:hosted-browser": "node tests/hosted-mode-browser.cjs",
+    "test:live-segmentation": "node --test src/live-segmentation.test.mjs",
+    "test:live-segmentation-browser": "node tests/live-segmentation-browser.cjs"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

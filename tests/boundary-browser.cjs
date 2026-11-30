@@ -175,6 +175,8 @@ const fs = require("node:fs/promises"),
       ),
     );
 
+    await page.locator("#live-mode-segmentation").click();
+    await page.locator("#segment-source").selectOption("snapshot");
     await page.locator("#seg-health").click();
 
     await page.waitForFunction(() =>
@@ -211,11 +213,15 @@ const fs = require("node:fs/promises"),
     const getBundle = async (name) => {
       const wait = page.waitForEvent("download");
 
+      await page.locator(".lab-export-menu").evaluate((el) => (el.open = true));
       await page.locator("#seg-export").click();
 
       const d = await wait;
 
       await d.saveAs(path.join(out, name));
+      await page
+        .locator(".lab-export-menu")
+        .evaluate((el) => (el.open = false));
 
       return JSON.parse(await fs.readFile(path.join(out, name), "utf8"));
     };
@@ -253,7 +259,7 @@ const fs = require("node:fs/promises"),
 
       await page
 
-        .locator(".cell-segmentation")
+        .locator("#live")
 
         .screenshot({ path: path.join(out, `ctc-${view}.png`) });
     }
@@ -270,9 +276,33 @@ const fs = require("node:fs/promises"),
     const box = await page.locator("#seg-canvas").boundingBox();
 
     await page.mouse.click(
-      box.x + (target.x_px / ctc.result.width) * box.width,
+      box.x +
+        (box.width -
+          ctc.result.width *
+            Math.min(
+              box.width / ctc.result.width,
+              box.height / ctc.result.height,
+            )) /
+          2 +
+        target.x_px *
+          Math.min(
+            box.width / ctc.result.width,
+            box.height / ctc.result.height,
+          ),
 
-      box.y + (target.y_px / ctc.result.height) * box.height,
+      box.y +
+        (box.height -
+          ctc.result.height *
+            Math.min(
+              box.width / ctc.result.width,
+              box.height / ctc.result.height,
+            )) /
+          2 +
+        target.y_px *
+          Math.min(
+            box.width / ctc.result.width,
+            box.height / ctc.result.height,
+          ),
     );
 
     assert.ok(
@@ -281,11 +311,12 @@ const fs = require("node:fs/promises"),
       ),
     );
 
+    await page.locator("#lab-controls-tab").click();
     await page.locator("#seg-opacity").fill("0.35");
 
     await page
 
-      .locator(".cell-segmentation")
+      .locator("#live")
 
       .screenshot({ path: path.join(out, "ctc-selected.png") });
 
@@ -293,7 +324,7 @@ const fs = require("node:fs/promises"),
 
     await page
 
-      .locator(".cell-segmentation")
+      .locator("#live")
 
       .screenshot({ path: path.join(out, "ctc-darkroom.png") });
 
@@ -353,11 +384,41 @@ const fs = require("node:fs/promises"),
 
         await page
 
-          .locator(".cell-segmentation")
+          .locator("#live")
 
           .screenshot({ path: path.join(out, `actual-${view}.png`) });
       }
 
+      assert.equal(
+        await page.locator(".lab-candidate-table:visible tbody tr").count(),
+        actual.result.count,
+      );
+      for (const [width, height] of [
+        [1366, 768],
+        [1440, 900],
+        [1920, 1080],
+      ]) {
+        await page.setViewportSize({ width, height });
+        assert.equal(
+          await page.evaluate(
+            () => document.documentElement.scrollHeight > innerHeight,
+          ),
+          false,
+        );
+        assert.ok(await page.locator("#seg-run").isVisible());
+        for (const theme of ["ivory", "darkroom"]) {
+          const dark = await page.evaluate(() =>
+            document.body.classList.contains("dark"),
+          );
+          if (dark !== (theme === "darkroom"))
+            await page.locator("#theme").click();
+          await page.waitForTimeout(350);
+          await page.screenshot({
+            path: path.join(out, `dense-${width}x${height}-${theme}.png`),
+          });
+        }
+      }
+      results.dense_candidates = actual.result.count;
       results.passed.push(
         "actual user microscope frame: unchanged 640×480 grid, separate interior masks, real rendered boundaries",
       );
@@ -375,6 +436,12 @@ const fs = require("node:fs/promises"),
 
       await fs.copyFile(video, path.join(out, "ctc-recorded-sequence.webm"));
 
+      await page.locator("#live-mode-tracking").click();
+      await page.locator("#live-mode-tracking").click();
+      await page
+        .getByText("Detection and association settings", { exact: true })
+        .click();
+      assert.equal(await page.locator(".seg-image-stage:visible").count(), 0);
       await page.locator("#tracking-source").selectOption("file");
 
       await page.locator("#tracking-file").setInputFiles(video);
@@ -391,6 +458,7 @@ const fs = require("node:fs/promises"),
         () => !document.querySelector("#tracking-start").disabled,
       );
 
+      await page.locator("#live-mode-tracking").click();
       await page.locator("#tracking-start").click();
 
       await page.waitForFunction(
@@ -408,11 +476,15 @@ const fs = require("node:fs/promises"),
 
       const wait = page.waitForEvent("download");
 
+      await page.locator(".lab-export-menu").evaluate((el) => (el.open = true));
       await page.locator("#tracking-json").click();
 
       const d = await wait;
 
       await d.saveAs(path.join(out, "ctc-tracking.json"));
+      await page
+        .locator(".lab-export-menu")
+        .evaluate((el) => (el.open = false));
 
       const tracked = JSON.parse(
         await fs.readFile(path.join(out, "ctc-tracking.json"), "utf8"),

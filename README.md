@@ -4,6 +4,8 @@
 
 **v0.2.0 — Experimental Research Preview (prerelease).** Peer is an open-source bioimage informatics workbench by Erin J Moore, developed with AI assistance for scientific education, independent research and computational biology experimentation. **Biological segmentation and tracking have not been scientifically validated.** This is not a clinical instrument.
 
+> Development branch `codex/live-instance-segmentation`: Live Lab now shares one viewport across Observe / Segment / Track, with dialogs, a results drawer and automatic local watershed sampling. See [installation, operation, methods and exercises](docs/LIVE_SEGMENTATION.md). These changes are separate from the published v0.2.0 tag and hosted website. Biological results remain unvalidated.
+
 ## Peer Web and Peer Local
 
 | Capability | Peer Web | Peer Local |
@@ -15,7 +17,8 @@
 | OpenCV.js contrast/threshold contours and experimental centroid tracking | Yes, CPU in browser | Yes |
 | Scikit-image watershed still-frame instance proposals | Requires local installation | Yes, optional local Python API |
 | NumPy, SciPy, Pandas and Pillow scripts | Available as source; need Python locally | Yes |
-| Learned AI segmentation, continuous live segmentation, validated organism tracking | Future research | Future research |
+| Automatic sampled watershed (development branch) | Requires local installation | Experimental; see development guide |
+| Learned AI segmentation and validated organism tracking | Future research | Future research |
 
 Peer Web is the static hosted application. Peer Local is the same browser application served on an approved localhost origin, with an additional loopback-only Python process. Public pages explain local installation and do not probe or send images to a localhost API. The API host/origin rules are unchanged; public hosting is not an API origin.
 

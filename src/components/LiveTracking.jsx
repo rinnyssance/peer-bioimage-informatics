@@ -1,3 +1,9 @@
+import {
+  into,
+  CandidateTable,
+  CandidateAnalysis,
+  RegionInspector,
+} from "./LabUI.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import {
   CentroidTracker,
@@ -7,6 +13,7 @@ import {
   trackingCSV,
   trackingParameters,
 } from "../tracking.js";
+import { fittedPoint } from "../live-segmentation.js";
 import { loadOpenCV, detectContours } from "../tracking-opencv.js";
 import { download } from "../browser-io.js";
 import { useObjectURL } from "../hooks/useLiveLab.js";
@@ -81,14 +88,25 @@ export default function LiveTracking({
   ready,
   diagnostics,
   onLockChange,
+  slots = {},
+  onInspect,
+  onSource,
 }) {
   const [source, setSource] = useState("live"),
     [file, setFile] = useState(null),
     [fileReady, setFileReady] = useState(false);
+  useEffect(() => {
+    onSource?.(source);
+  }, [source]);
   const fileURL = useObjectURL(file),
     replay = useRef(null),
     replayOverlay = useRef(null);
-  const [params, setParams] = useState({ ...DEFAULT_TRACKING }),
+  const [params, setParams] = useState({
+      ...DEFAULT_TRACKING,
+      darkObjects: false,
+      minArea: 40,
+      maxArea: 10000,
+    }),
     [scale, setScale] = useState(""),
     [reference, setReference] = useState("");
   const [status, setStatus] = useState("idle"),
@@ -224,7 +242,12 @@ export default function LiveTracking({
       if (points.length > 200) points.shift();
       paths.current.set(o.id, points);
       if (!show.current) continue;
-      ctx.strokeStyle = o.uncertain ? "#ffd166" : "#8de0bd";
+      ctx.strokeStyle =
+        o.id === selectedRef.current
+          ? "#ffbe46"
+          : o.uncertain
+            ? "#ffd166"
+            : "#8de0bd";
       ctx.fillStyle = ctx.strokeStyle;
       if (o.boundary?.length) {
         ctx.beginPath();
@@ -404,6 +427,7 @@ export default function LiveTracking({
             processing_diagnostics: {
               raw_contours: diagnostic.raw_contours,
               rejected_area: diagnostic.rejected_area,
+              rejected_border: diagnostic.rejected_border,
               gray_min: diagnostic.gray_min,
               gray_max: diagnostic.gray_max,
             },
@@ -424,6 +448,7 @@ export default function LiveTracking({
             processing_height: h,
             raw: diagnostic.raw_contours,
             rejected: diagnostic.rejected_area,
+            border: diagnostic.rejected_border,
             accepted: detections.length,
             gray_min: diagnostic.gray_min,
             gray_max: diagnostic.gray_max,
@@ -497,6 +522,47 @@ export default function LiveTracking({
       setExporting(false);
     }
   }
+  const [selected, setSelected] = useState(0);
+  const selectedRef = useRef(0);
+  function inspect(id) {
+    selectedRef.current = id;
+    setSelected(id);
+    onInspect?.();
+  }
+  useEffect(() => {
+    const canvas = (source === "live" ? overlay : replayOverlay).current;
+    if (!canvas || !active) return;
+    const pick = (e) => {
+      const q = fittedPoint(
+        canvas.getBoundingClientRect(),
+        canvas.width,
+        canvas.height,
+        e.clientX,
+        e.clientY,
+      );
+      if (!q) return;
+      const ctx = canvas.getContext("2d");
+      const objects = run.current?.frames.at(-1)?.detections || [];
+      for (const o of objects) {
+        if (!o.boundary?.length || o.x == null) continue;
+        const path = new Path2D();
+        o.boundary.forEach(([x, y], i) =>
+          i ? path.lineTo(x, y) : path.moveTo(x, y),
+        );
+        path.closePath();
+        if (ctx.isPointInPath(path, q.x, q.y)) {
+          inspect(o.id);
+          return;
+        }
+      }
+    };
+    canvas.addEventListener("click", pick);
+    return () => canvas.removeEventListener("click", pick);
+  }, [active, source]);
+
+  const candidates = (run.current?.frames.at(-1)?.detections || [])
+    .filter((c) => c.x != null)
+    .map((c) => ({ id: c.id, x_px: c.x, y_px: c.y, area_px2: c.area }));
   const locked = status !== "idle",
     busy = ["running", "loading"].includes(status);
   return (
@@ -554,31 +620,37 @@ export default function LiveTracking({
       </div>
       {source === "file" && (
         <>
-          <div className="tracking-replay-stage">
-            <video
-              id="tracking-replay"
-              ref={replay}
-              src={fileURL || undefined}
-              muted
-              playsInline
-              preload="auto"
-              onLoadedData={() => {
-                setFileReady(true);
-              }}
-              onError={() => {
-                setFileReady(false);
-                setError(
-                  "This browser cannot decode the selected video. Use a supported recording format.",
-                );
-              }}
-              aria-label="Original recorded video for sampled analysis"
-            />
-            <canvas
-              ref={replayOverlay}
-              className="tracking-overlay"
-              aria-hidden="true"
-            />
-          </div>
+          {into(
+            <div
+              className="tracking-replay-stage"
+              hidden={slots.visible === false}
+            >
+              <video
+                id="tracking-replay"
+                ref={replay}
+                src={fileURL || undefined}
+                muted
+                playsInline
+                preload="auto"
+                onLoadedData={() => {
+                  setFileReady(true);
+                }}
+                onError={() => {
+                  setFileReady(false);
+                  setError(
+                    "This browser cannot decode the selected video. Use a supported recording format.",
+                  );
+                }}
+                aria-label="Original recorded video for sampled analysis"
+              />
+              <canvas
+                ref={replayOverlay}
+                className="tracking-overlay tracking-selectable"
+                aria-hidden="true"
+              />
+            </div>,
+            slots.viewport,
+          )}
           <p className="fine">
             Original file: {file?.name || "none selected"}. Deterministic
             sampling at 0, interval, 2 × interval…; seeking may map to the same
@@ -587,9 +659,33 @@ export default function LiveTracking({
           </p>
         </>
       )}
-      <details open>
+      <details>
         <summary>Detection and association settings</summary>
         <div className="tracking-fields">
+          {[
+            [
+              "thresholdMode",
+              "Threshold method",
+              ["fixed", "otsu", "adaptive"],
+            ],
+            ["channel", "Intensity channel", ["gray", "red", "green", "blue"]],
+          ].map(([key, label, values]) => (
+            <label key={key}>
+              {label}
+              <select
+                id={`tracking-${key}`}
+                disabled={locked}
+                value={params[key]}
+                onChange={(e) =>
+                  setParams((p) => ({ ...p, [key]: e.target.value }))
+                }
+              >
+                {values.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+          ))}
           {[
             ["contrast", "Contrast multiplier", 0.1, 4, 0.1],
             ["brightness", "Brightness offset", -255, 255, 1],
@@ -612,6 +708,8 @@ export default function LiveTracking({
             ["maxMissed", "Allowed missed samples", 0, 30, 1],
             ["interval", "Sample interval request (s)", 0.1, 10, 0.1],
             ["processingWidth", "Maximum processing width (px)", 160, 1024, 1],
+            ["openRadius", "Opening radius (processing px)", 0, 5, 1],
+            ["closeRadius", "Closing radius (processing px)", 0, 5, 1],
           ].map(([key, label, min, max, step]) => (
             <label key={key}>
               {label}
@@ -647,28 +745,15 @@ export default function LiveTracking({
             </select>
           </label>
           <label>
-            Optional calibration (µm/original pixel)
             <input
-              id="tracking-scale"
+              type="checkbox"
               disabled={locked}
-              type="number"
-              min="0"
-              step="any"
-              value={scale}
-              onChange={(e) => setScale(e.target.value)}
-              placeholder="Uncalibrated"
+              checked={params.excludeBorder}
+              onChange={(e) =>
+                setParams((p) => ({ ...p, excludeBorder: e.target.checked }))
+              }
             />
-          </label>
-          <label>
-            Calibration reference for this video setup
-            <input
-              id="tracking-reference"
-              disabled={locked}
-              value={reference}
-              maxLength={1000}
-              onChange={(e) => setReference(e.target.value)}
-              placeholder="Stage micrometer, date, configuration"
-            />
+            Exclude contours touching the image boundary (exterior background)
           </label>
         </div>
       </details>
@@ -711,27 +796,33 @@ export default function LiveTracking({
         <button id="tracking-reset" onClick={reset} disabled={exporting}>
           Reset tracking
         </button>
-        <button
-          id="tracking-csv"
-          disabled={!summary.rows || busy || exporting}
-          onClick={() =>
-            download(
-              trackingCSV(run.current.rows),
-              `peer-tracking-${run.current.id}.csv`,
-            )
-          }
-        >
-          Export tracking CSV
-        </button>
-        <button
-          id="tracking-json"
-          disabled={!summary.samples || busy || exporting}
-          onClick={exportBundle}
-        >
-          {exporting
-            ? "Preparing frames…"
-            : "Export provenance + original frames"}
-        </button>
+        {into(
+          <div hidden={slots.visible === false}>
+            {" "}
+            <button
+              id="tracking-csv"
+              disabled={!summary.rows || busy || exporting}
+              onClick={() =>
+                download(
+                  trackingCSV(run.current.rows),
+                  `peer-tracking-${run.current.id}.csv`,
+                )
+              }
+            >
+              Export tracking CSV
+            </button>
+            <button
+              id="tracking-json"
+              disabled={!summary.samples || busy || exporting}
+              onClick={exportBundle}
+            >
+              {exporting
+                ? "Preparing frames…"
+                : "Export provenance + original frames"}
+            </button>
+          </div>,
+          slots.exports,
+        )}{" "}
       </div>
       <label className="tracking-toggle">
         <input
@@ -751,70 +842,78 @@ export default function LiveTracking({
         {summary.rows} rows · {summary.warnings} uncertain/loss rows ·{" "}
         {(summary.bytes / 1048576).toFixed(1)} MiB original PNGs
       </p>
-      <section
-        className="pipeline-diagnostics"
-        aria-label="Live processing evidence"
-      >
-        <h3>Processing evidence</h3>
-        <p id="tracking-engine" role="status">
-          {pipeline.engine}
-        </p>
-        <p id="tracking-pipeline">
-          {pipeline.frames} processed frames
-          {pipeline.at
-            ? ` · last readout ${pipeline.at} · original ${pipeline.width}×${pipeline.height} → processing ${pipeline.processing_width}×${pipeline.processing_height} · grayscale ${pipeline.gray_min}–${pipeline.gray_max} · ${pipeline.raw} raw contours · ${pipeline.rejected} area-rejected · ${pipeline.accepted} accepted`
-            : ""}
-        </p>
-        {pipeline.at && pipeline.accepted === 0 && (
-          <p id="tracking-no-detections" className="callout" role="status">
-            No contours survived these settings. Inspect the threshold image,
-            polarity and area limits. Connected stained walls may form one
-            oversized contour; this is not cell instance segmentation. Use the
-            still-frame watershed workflow below.
-          </p>
-        )}
-        {pipeline.reason && (
-          <p id="tracking-stop-reason" role="status">
-            {pipeline.reason}
-          </p>
-        )}
-        {pipelineURL && (
-          <div className="pipeline-gallery">
-            <figure>
-              <img
-                src={pipelineURL}
-                alt="Actual last processed original video frame"
-              />
-              <figcaption>
-                Last original frame · overlays can lag the live feed
-              </figcaption>
-            </figure>
-            <figure>
-              <img
-                src={pipeline.preprocessed}
-                alt="Actual OpenCV contrast-adjusted grayscale processing image"
-              />
-              <figcaption>OpenCV preprocessed</figcaption>
-            </figure>
-            <figure>
-              <img
-                src={pipeline.thresholded}
-                alt="Actual OpenCV binary threshold foreground"
-              />
-              <figcaption>OpenCV threshold · white is foreground</figcaption>
-            </figure>
-            <figure>
-              <img
-                src={pipeline.contours}
-                alt="Actual last sampled contour boundaries, tentative IDs and trajectory overlays"
-              />
-              <figcaption>
-                Last sampled contours / tentative trajectories
-              </figcaption>
-            </figure>
-          </div>
-        )}
-      </section>
+      {into(
+        <div hidden={slots.visible === false}>
+          {" "}
+          <details
+            className="pipeline-diagnostics"
+            aria-label="Live processing evidence"
+          >
+            <summary>Advanced: processing evidence</summary>
+            <p id="tracking-engine" role="status">
+              {pipeline.engine}
+            </p>
+            <p id="tracking-pipeline">
+              {pipeline.frames} processed frames
+              {pipeline.at
+                ? ` · last readout ${pipeline.at} · original ${pipeline.width}×${pipeline.height} → processing ${pipeline.processing_width}×${pipeline.processing_height} · grayscale ${pipeline.gray_min}–${pipeline.gray_max} · ${pipeline.raw} raw contours · ${pipeline.rejected} area-rejected · ${pipeline.border || 0} border-rejected · ${pipeline.accepted} accepted`
+                : ""}
+            </p>
+            {pipeline.at && pipeline.accepted === 0 && (
+              <p id="tracking-no-detections" className="callout" role="status">
+                No contours survived these settings. Inspect the threshold
+                image, polarity and area limits. Connected stained walls may
+                form one oversized contour; this is not cell instance
+                segmentation. Use the still-frame watershed workflow below.
+              </p>
+            )}
+            {pipeline.reason && (
+              <p id="tracking-stop-reason" role="status">
+                {pipeline.reason}
+              </p>
+            )}
+            {pipelineURL && (
+              <div className="pipeline-gallery">
+                <figure>
+                  <img
+                    src={pipelineURL}
+                    alt="Actual last processed original video frame"
+                  />
+                  <figcaption>
+                    Last original frame · overlays can lag the live feed
+                  </figcaption>
+                </figure>
+                <figure>
+                  <img
+                    src={pipeline.preprocessed}
+                    alt="Actual OpenCV contrast-adjusted grayscale processing image"
+                  />
+                  <figcaption>OpenCV preprocessed</figcaption>
+                </figure>
+                <figure>
+                  <img
+                    src={pipeline.thresholded}
+                    alt="Actual OpenCV binary threshold foreground"
+                  />
+                  <figcaption>
+                    OpenCV threshold · white is foreground
+                  </figcaption>
+                </figure>
+                <figure>
+                  <img
+                    src={pipeline.contours}
+                    alt="Actual last sampled contour boundaries, tentative IDs and trajectory overlays"
+                  />
+                  <figcaption>
+                    Last sampled contours / tentative trajectories
+                  </figcaption>
+                </figure>
+              </div>
+            )}
+          </details>
+        </div>,
+        slots.diagnostics,
+      )}
       {error && (
         <p id="tracking-error" className="callout error" role="alert">
           {error}
@@ -829,36 +928,99 @@ export default function LiveTracking({
         rows; JSON also contains empty samples, original sampled frames,
         contours, events, parameters and calibration.
       </p>
-      <details>
-        <summary>Association and loss log</summary>
-        <div className="tracking-log" tabIndex={0}>
-          <table>
-            <thead>
-              <tr>
-                <th>Sample</th>
-                <th>ID</th>
-                <th>Status</th>
-                <th>Review note</th>
-              </tr>
-            </thead>
-            <tbody>
-              {run.current?.rows.slice(-30).map((r, i) => (
-                <tr key={i}>
-                  <td>{r.sample}</td>
-                  <td>{r.object_id}</td>
-                  <td>
-                    {r.status}
-                    {r.uncertain ? " ?" : ""}
-                  </td>
-                  <td>
-                    {r.warning || "Distance-gated match; identity unvalidated"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+      {into(
+        <div hidden={slots.visible === false}>
+          {" "}
+          <details>
+            <summary>Association and loss log</summary>
+            <div className="tracking-log" tabIndex={0}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Sample</th>
+                    <th>ID</th>
+                    <th>Status</th>
+                    <th>Review note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {run.current?.rows.slice(-30).map((r, i) => (
+                    <tr key={i}>
+                      <td>{r.sample}</td>
+                      <td>{r.object_id}</td>
+                      <td>
+                        {r.status}
+                        {r.uncertain ? " ?" : ""}
+                      </td>
+                      <td>
+                        {r.warning ||
+                          "Distance-gated match; identity unvalidated"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>,
+        slots.diagnostics,
+      )}
+      {slots.calibration &&
+        into(
+          <div hidden={!slots.visible}>
+            {" "}
+            <label>
+              Optional calibration (µm/original pixel)
+              <input
+                id="tracking-scale"
+                disabled={locked}
+                type="number"
+                min="0"
+                step="any"
+                value={scale}
+                onChange={(e) => setScale(e.target.value)}
+                placeholder="Uncalibrated"
+              />
+            </label>
+            <label>
+              Calibration reference for this video setup
+              <input
+                id="tracking-reference"
+                disabled={locked}
+                value={reference}
+                maxLength={1000}
+                onChange={(e) => setReference(e.target.value)}
+                placeholder="Stage micrometer, date, configuration"
+              />
+            </label>
+          </div>,
+          slots.calibration,
+        )}{" "}
+      {slots.measurements &&
+        into(
+          <div hidden={!slots.visible}>
+            <CandidateTable
+              cells={candidates}
+              selected={selected}
+              onSelect={inspect}
+            />
+          </div>,
+          slots.measurements,
+        )}
+      {slots.analysis &&
+        into(
+          <div hidden={!slots.visible}>
+            <CandidateAnalysis cells={candidates} />
+          </div>,
+          slots.analysis,
+        )}
+      {slots.inspector &&
+        into(
+          <div hidden={!slots.visible}>
+            <RegionInspector cell={candidates.find((c) => c.id === selected)} />
+          </div>,
+          slots.inspector,
+        )}
     </section>
   );
 }

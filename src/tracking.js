@@ -10,9 +10,31 @@ export const DEFAULT_TRACKING = Object.freeze({
   maxMissed: 3,
   interval: 0.5,
   processingWidth: 640,
+  thresholdMode: "fixed",
+  channel: "gray",
+  openRadius: 0,
+  closeRadius: 0,
+  excludeBorder: true,
 });
 export function trackingParameters(values) {
-  const p = { ...values };
+  const p = {
+    thresholdMode: "fixed",
+    channel: "gray",
+    openRadius: 0,
+    closeRadius: 0,
+    excludeBorder: true,
+    ...values,
+  };
+  if (
+    !["fixed", "otsu", "adaptive"].includes(p.thresholdMode) ||
+    !["gray", "red", "green", "blue"].includes(p.channel)
+  )
+    throw new Error("Invalid threshold mode or channel.");
+  for (const k of ["openRadius", "closeRadius"])
+    if (!Number.isInteger(Number(p[k])) || Number(p[k]) < 0 || Number(p[k]) > 5)
+      throw new Error("Morphology radius must be 0–5.");
+  p.openRadius = Number(p.openRadius);
+  p.closeRadius = Number(p.closeRadius);
   const bounds = {
     contrast: [0.1, 4],
     brightness: [-255, 255],
@@ -57,13 +79,16 @@ export function trackingCalibration(scale, reference) {
   };
 }
 export class CentroidTracker {
-  constructor(parameters) {
+  constructor(parameters, { maxObjects = 100 } = {}) {
+    if (!Number.isInteger(maxObjects) || maxObjects < 1 || maxObjects > 2000)
+      throw new Error("Invalid object capacity");
+    this.maxObjects = maxObjects;
     this.parameters = trackingParameters(parameters);
     this.tracks = new Map();
     this.nextId = 1;
   }
   update(detections) {
-    if (detections.length > 100)
+    if (detections.length > this.maxObjects)
       throw new Error(
         "More than 100 candidate objects. Increase minimum area or adjust threshold.",
       );

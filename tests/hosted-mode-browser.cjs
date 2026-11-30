@@ -78,8 +78,9 @@ const fs = require("node:fs/promises"),
         ).endsWith("docs/WINDOWS.md"),
       );
       assert.equal(await page.locator("#live-start").isEnabled(), true);
-      assert.equal(await page.locator("#tracking-source").isEnabled(), true);
-      await page.locator("#open-still-segmentation").click();
+      assert.equal(await page.locator("#live-mode-tracking").isEnabled(), true);
+      await page.locator("#live-mode-segmentation").click();
+      await page.locator("#segment-source").selectOption("snapshot");
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 1000 });
         assert.equal(
@@ -90,11 +91,9 @@ const fs = require("node:fs/promises"),
         );
       }
       if (mount === "/")
-        await page
-          .locator(".cell-segmentation")
-          .screenshot({
-            path: path.join(output, "peer-web-local-required.png"),
-          });
+        await page.locator(".cell-segmentation").screenshot({
+          path: path.join(output, "peer-web-local-required.png"),
+        });
       result.passed.push(
         `${mount}: public mode explains installation, Python controls gated, browser controls retained, zero localhost API probes`,
       );

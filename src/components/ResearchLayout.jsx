@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useTheme } from "../hooks/useTheme.js";
 import { number } from "../browser-io.js";
 import { BotanicalAccent, Icon } from "./InterfaceElements.jsx";
@@ -48,8 +48,9 @@ export default function ResearchLayout({
   onSave,
   onOpen,
 }) {
+  const live = useLocation().pathname === "/live";
   return (
-    <>
+    <div className={live ? "peer-shell live-shell" : "peer-shell"}>
       <a
         className="skip"
         href="#main"
@@ -61,9 +62,11 @@ export default function ResearchLayout({
         Skip to workspace
       </a>
       <div id="peer-release" className="release-banner">
-        {supportsLocalEngine(window.location) ? "Peer Local" : "Peer Web"} · v
-        {RELEASE_VERSION} · Experimental Research Preview · Biological
-        segmentation and tracking are not scientifically validated.
+        <span id={live ? "peer-build" : undefined}>
+          {supportsLocalEngine(window.location) ? "Peer Local" : "Peer Web"} · v
+          {RELEASE_VERSION} · Experimental Research Preview · Biological
+          segmentation and tracking are not scientifically validated.
+        </span>
       </div>
       <header className="masthead">
         <Link to="/workspace" className="brand" aria-label="Peer home">
@@ -90,52 +93,57 @@ export default function ResearchLayout({
         {recovery}
         {children}
       </main>
-      <footer className="instrument-footer">
-        <div className="footer-context">
-          <span className="readiness-dot" data-ready={Boolean(model?.image)} />
-          <span id="footer-status">
-            {model?.loading
-              ? "Loading image locally"
-              : model?.image
-                ? "Image ready · local-first"
-                : "Open an image"}
-          </span>
-          <span className="footer-scale mono">
-            {model?.scale
-              ? `Calibration: ${number(model.scale, 6)} µm/pixel`
-              : "Pixels only · no physical calibration"}
-          </span>
-        </div>
-        <div className="footer-actions">
-          <span className="save-status">
-            {model?.saving
-              ? "Preparing download…"
-              : model?.dirty
-                ? "Unsaved changes"
-                : "No pending edits"}
-          </span>
-          <button
-            id="open-session-footer"
-            onClick={onOpen}
-            disabled={model?.loading}
-          >
-            <Icon name="records" size={17} /> Session
-          </button>
-          <button
-            id="save-session-footer"
-            onClick={onSave}
-            disabled={!model?.image || model?.saving || model?.loading}
-          >
-            <Icon name="save" size={17} /> Save
-          </button>
-          <Link to="/observations">
-            <Icon name="export" size={17} /> Records & export
-          </Link>
-          <Link to="/sources">
-            <Icon name="info" size={17} /> Sources
-          </Link>
-        </div>
-      </footer>
-    </>
+      {!live && (
+        <footer className="instrument-footer">
+          <div className="footer-context">
+            <span
+              className="readiness-dot"
+              data-ready={Boolean(model?.image)}
+            />
+            <span id="footer-status">
+              {model?.loading
+                ? "Loading image locally"
+                : model?.image
+                  ? "Image ready · local-first"
+                  : "Open an image"}
+            </span>
+            <span className="footer-scale mono">
+              {model?.scale
+                ? `Calibration: ${number(model.scale, 6)} µm/pixel`
+                : "Pixels only · no physical calibration"}
+            </span>
+          </div>
+          <div className="footer-actions">
+            <span className="save-status">
+              {model?.saving
+                ? "Preparing download…"
+                : model?.dirty
+                  ? "Unsaved changes"
+                  : "No pending edits"}
+            </span>
+            <button
+              id="open-session-footer"
+              onClick={onOpen}
+              disabled={model?.loading}
+            >
+              <Icon name="records" size={17} /> Session
+            </button>
+            <button
+              id="save-session-footer"
+              onClick={onSave}
+              disabled={!model?.image || model?.saving || model?.loading}
+            >
+              <Icon name="save" size={17} /> Save
+            </button>
+            <Link to="/observations">
+              <Icon name="export" size={17} /> Records & export
+            </Link>
+            <Link to="/sources">
+              <Icon name="info" size={17} /> Sources
+            </Link>
+          </div>
+        </footer>
+      )}
+    </div>
   );
 }

@@ -1,7 +1,15 @@
+import {
+  into,
+  CandidateTable,
+  CandidateAnalysis,
+  RegionInspector,
+} from "./LabUI.jsx";
+import { fittedPoint } from "../live-segmentation.js";
 import React, { useEffect, useRef, useState } from "react";
 import { download, readDataURL, assetPath } from "../browser-io.js";
 import { useObjectURL } from "../hooks/useLiveLab.js";
 import { RELEASE_VERSION, supportsLocalEngine } from "../runtime-mode.js";
+import { LIVE_ENGINE } from "../live-segmentation.js";
 
 export const BOUNDARY_BUILD = `peer-v${RELEASE_VERSION}`;
 const API = "http://127.0.0.1:4174";
@@ -55,7 +63,12 @@ function decodeLabels(result) {
     throw new Error("Incomplete instance mask response");
   return labels;
 }
-export default function CellSegmentation({ active, still }) {
+export default function CellSegmentation({
+  active,
+  still,
+  slots = {},
+  onInspect,
+}) {
   const local = supportsLocalEngine(window.location);
   const [source, setSource] = useState(null),
     [parameters, setParameters] = useState({ ...presets.interiors }),
@@ -63,6 +76,7 @@ export default function CellSegmentation({ active, still }) {
     [view, setView] = useState("overlay"),
     [opacity, setOpacity] = useState(0.8),
     [selected, setSelected] = useState(0),
+    [showLabels, setShowLabels] = useState(false),
     [health, setHealth] = useState("Not checked"),
     [status, setStatus] = useState("idle"),
     [error, setError] = useState("");
@@ -191,7 +205,7 @@ export default function CellSegmentation({ active, still }) {
       if (!response.ok)
         throw Error(value.error || "Segmentation request failed");
       if (token !== generation.current) return;
-      if (value.engine !== "peer-watershed-2026-11-29.1")
+      if (value.engine !== LIVE_ENGINE)
         throw Error(
           "Engine version mismatch. Restart the Python service using this checkout.",
         );
@@ -285,7 +299,7 @@ export default function CellSegmentation({ active, still }) {
         }
         ctx.font = `${Math.max(10, c.width / 70)}px monospace`;
         ctx.lineWidth = 3;
-        for (const cell of result.cells) {
+        for (const cell of showLabels ? result.cells : []) {
           ctx.strokeStyle = "#10252c";
           ctx.fillStyle = cell.id === selected ? "#ffd166" : "#ffffff";
           ctx.strokeText(String(cell.id), cell.x_px, cell.y_px);
@@ -298,7 +312,7 @@ export default function CellSegmentation({ active, still }) {
     return () => {
       cancelled = true;
     };
-  }, [sourceURL, result, view, opacity, selected]);
+  }, [sourceURL, result, view, opacity, selected, showLabels]);
   function exportCSV() {
     const c = saved.current.calibration;
     const fields = [
@@ -387,6 +401,18 @@ export default function CellSegmentation({ active, still }) {
     );
   return (
     <section className="panel cell-segmentation" aria-labelledby="seg-heading">
+      {slots.viewport &&
+        !source &&
+        into(
+          <div className="lab-empty" hidden={!slots.visible}>
+            <strong>Open a snapshot</strong>
+            <span>
+              Choose a capture, a local image or the credited example in
+              Controls.
+            </span>
+          </div>,
+          slots.viewport,
+        )}
       <div className="section-heading">
         <h2 id="seg-heading">Still-frame cell segmentation</h2>
         <span id="seg-status" className="badge" role="status">
@@ -435,7 +461,6 @@ export default function CellSegmentation({ active, still }) {
         {source
           ? source.name
           : "No segmentation source selected. Capture a frame or open an image."}{" "}
-        · {BOUNDARY_BUILD}
       </p>
       <div className="button-row">
         <button id="seg-health" onClick={check}>
@@ -445,23 +470,26 @@ export default function CellSegmentation({ active, still }) {
           {health}
         </span>
       </div>
+      <div className="tracking-fields">
+        {" "}
+        <label>
+          Specimen feature preset
+          <select
+            id="seg-preset"
+            disabled={busy}
+            value={parameters.preset}
+            onChange={(e) => setParameters({ ...presets[e.target.value] })}
+          >
+            <option value="interiors">
+              Stained walls / light cell interiors
+            </option>
+            <option value="bright">Bright compact objects / nuclei</option>
+          </select>
+        </label>
+      </div>
       <details>
         <summary>Watershed parameters and physical scale</summary>
         <div className="tracking-fields">
-          <label>
-            Specimen feature preset
-            <select
-              id="seg-preset"
-              disabled={busy}
-              value={parameters.preset}
-              onChange={(e) => setParameters({ ...presets[e.target.value] })}
-            >
-              <option value="interiors">
-                Stained walls / light cell interiors
-              </option>
-              <option value="bright">Bright compact objects / nuclei</option>
-            </select>
-          </label>
           <label>
             Intensity channel
             <select
@@ -512,27 +540,6 @@ export default function CellSegmentation({ active, still }) {
             </label>
           ))}
           <label>
-            Optional µm/original pixel
-            <input
-              id="seg-scale"
-              type="number"
-              step="any"
-              value={scale}
-              disabled={busy}
-              onChange={(e) => setScale(e.target.value)}
-            />
-          </label>
-          <label>
-            Calibration reference
-            <input
-              id="seg-calibration-reference"
-              value={reference}
-              maxLength={1000}
-              disabled={busy}
-              onChange={(e) => setReference(e.target.value)}
-            />
-          </label>
-          <label>
             <input
               id="seg-exclude-border"
               type="checkbox"
@@ -576,34 +583,40 @@ export default function CellSegmentation({ active, still }) {
         >
           Cancel segmentation
         </button>
-        <button
-          id="seg-export"
-          disabled={!result || busy}
-          onClick={() =>
-            download(
-              JSON.stringify(saved.current),
-              `peer-instances-${saved.current.run_id}.json`,
-              "application/json",
-            )
-          }
-        >
-          Export originals + masks + provenance
-        </button>
-        <button id="seg-csv" disabled={!result || busy} onClick={exportCSV}>
-          Export cell-candidate CSV
-        </button>
-        <button
-          id="seg-mask"
-          disabled={!result || busy}
-          onClick={() => {
-            const a = document.createElement("a");
-            a.href = result.label_mask_png;
-            a.download = "peer-instance-labels-16bit.png";
-            a.click();
-          }}
-        >
-          Download numeric label mask
-        </button>
+        {into(
+          <div hidden={slots.visible === false}>
+            {" "}
+            <button
+              id="seg-export"
+              disabled={!result || busy}
+              onClick={() =>
+                download(
+                  JSON.stringify(saved.current),
+                  `peer-instances-${saved.current.run_id}.json`,
+                  "application/json",
+                )
+              }
+            >
+              Export originals + masks + provenance
+            </button>
+            <button id="seg-csv" disabled={!result || busy} onClick={exportCSV}>
+              Export cell-candidate CSV
+            </button>
+            <button
+              id="seg-mask"
+              disabled={!result || busy}
+              onClick={() => {
+                const a = document.createElement("a");
+                a.href = result.label_mask_png;
+                a.download = "peer-instance-labels-16bit.png";
+                a.click();
+              }}
+            >
+              Download numeric label mask
+            </button>
+          </div>,
+          slots.exports,
+        )}{" "}
       </div>
       {error && (
         <p id="seg-error" className="callout error" role="alert">
@@ -683,25 +696,30 @@ export default function CellSegmentation({ active, still }) {
               </select>
             </label>
           </div>
-          <div className="seg-image-stage">
-            <canvas
-              id="seg-canvas"
-              ref={canvas}
-              onClick={(e) => {
-                if (!result || !labels.current) return;
-                const box = e.currentTarget.getBoundingClientRect(),
-                  x = Math.floor(
-                    ((e.clientX - box.left) * result.width) / box.width,
-                  ),
-                  y = Math.floor(
-                    ((e.clientY - box.top) * result.height) / box.height,
+          {into(
+            <div className="seg-image-stage" hidden={slots.visible === false}>
+              <canvas
+                id="seg-canvas"
+                ref={canvas}
+                onClick={(e) => {
+                  if (!result || !labels.current) return;
+                  const q = fittedPoint(
+                    e.currentTarget.getBoundingClientRect(),
+                    result.width,
+                    result.height,
+                    e.clientX,
+                    e.clientY,
                   );
-                if (x >= 0 && y >= 0 && x < result.width && y < result.height)
-                  setSelected(labels.current[y * result.width + x]);
-              }}
-              aria-label="Segmentation image. Use the candidate selector for keyboard-accessible instance selection."
-            />
-          </div>
+                  if (q) {
+                    setSelected(labels.current[q.y * result.width + q.x]);
+                    onInspect?.();
+                  }
+                }}
+                aria-label="Segmentation image. Use the candidate selector for keyboard-accessible instance selection."
+              />
+            </div>,
+            slots.viewport,
+          )}
           {cell && (
             <p id="seg-cell-details" className="callout">
               Selected candidate {cell.id} · {cell.area_px2} original px² ·
@@ -719,6 +737,71 @@ export default function CellSegmentation({ active, still }) {
         Existing measurement sessions and tracking exports remain separate.
         Current form edits do not change the preserved result until rerun.
       </p>
+      {slots.measurements &&
+        into(
+          <div hidden={!slots.visible}>
+            <CandidateTable
+              cells={result?.cells}
+              selected={selected}
+              onSelect={(id) => {
+                setSelected(id);
+                onInspect?.();
+              }}
+            />
+          </div>,
+          slots.measurements,
+        )}
+      {slots.analysis &&
+        into(
+          <div hidden={!slots.visible}>
+            <CandidateAnalysis cells={result?.cells} />
+          </div>,
+          slots.analysis,
+        )}
+      {slots.inspector &&
+        into(
+          <div hidden={!slots.visible}>
+            <RegionInspector cell={cell} />
+          </div>,
+          slots.inspector,
+        )}
+      <label>
+        <input
+          id="seg-labels"
+          type="checkbox"
+          checked={showLabels}
+          onChange={(e) => setShowLabels(e.target.checked)}
+        />
+        Show instance labels
+      </label>
+      {slots.calibration &&
+        into(
+          <div hidden={!slots.visible}>
+            {" "}
+            <label>
+              Optional µm/original pixel
+              <input
+                id="seg-scale"
+                type="number"
+                step="any"
+                value={scale}
+                disabled={busy}
+                onChange={(e) => setScale(e.target.value)}
+              />
+            </label>
+            <label>
+              Calibration reference
+              <input
+                id="seg-calibration-reference"
+                value={reference}
+                maxLength={1000}
+                disabled={busy}
+                onChange={(e) => setReference(e.target.value)}
+              />
+            </label>
+          </div>,
+          slots.calibration,
+        )}
     </section>
   );
 }

@@ -109,6 +109,14 @@ const fs = require("node:fs/promises"),
     });
     page = await context.newPage();
     page.setDefaultTimeout(25000);
+    async function calibration(id, value) {
+      await page.locator("#lab-calibration").click();
+      await page.locator(id).fill(value);
+      await page
+        .getByRole("button", { name: "Close Calibration", exact: true })
+        .click();
+    }
+
     page.on("pageerror", (e) => results.pageErrors.push(e.message));
     page.on("request", (req) => {
       if (/^https?:/.test(req.url()) && !req.url().startsWith(origin))
@@ -130,11 +138,16 @@ const fs = require("node:fs/promises"),
     await page.waitForFunction(
       () => !document.querySelector("#live-capture").disabled,
     );
+    await page.locator("#live-mode-tracking").click();
+    await page
+      .getByText("Detection and association settings", { exact: true })
+      .click();
     await page.locator("#tracking-polarity").selectOption("bright");
     await page.locator("#tracking-minArea").fill("500");
     await page.locator("#tracking-maxArea").fill("1500");
-    await page.locator("#tracking-interval").fill("0.1");
+    await page.locator("#tracking-interval").fill("0.25");
     console.log("Starting synthetic camera and tracking");
+    await page.locator("#live-mode-tracking").click();
     await page.locator("#tracking-start").click();
     await page.waitForFunction(
       () =>
@@ -152,6 +165,7 @@ const fs = require("node:fs/promises"),
     const count = await page.locator("#tracking-summary").textContent();
     await page.waitForTimeout(300);
     assert.equal(await page.locator("#tracking-summary").textContent(), count);
+    await page.locator("#live-mode-tracking").click();
     await page.locator("#tracking-start").click();
     await page.waitForTimeout(350);
     await page.locator("#tracking-overlays").uncheck();
@@ -163,6 +177,7 @@ const fs = require("node:fs/promises"),
     );
     await page.locator("#tracking-overlays").check();
     await page.waitForTimeout(200);
+    await page.locator("#tracking-pause").click();
     await page.locator("#tracking-heading").scrollIntoViewIfNeeded();
     await page.screenshot({
       path: path.join(output, "tracking-ivory.png"),
@@ -175,11 +190,15 @@ const fs = require("node:fs/promises"),
     });
     await page.locator("#tracking-stop").click();
     async function bundle(name) {
+      await page.locator(".lab-export-menu").evaluate((el) => (el.open = true));
       const event = page.waitForEvent("download");
       await page.locator("#tracking-json").click();
       const d = await event;
       const target = path.join(output, name);
       await d.saveAs(target);
+      await page
+        .locator(".lab-export-menu")
+        .evaluate((el) => (el.open = false));
       return JSON.parse(await fs.readFile(target, "utf8"));
     }
     const live = await bundle("live-tracking.json");
@@ -197,9 +216,11 @@ const fs = require("node:fs/promises"),
           f.original_png.startsWith("data:image/png;base64,"),
       ),
     );
+    await page.locator(".lab-export-menu").evaluate((el) => (el.open = true));
     const csvEvent = page.waitForEvent("download");
     await page.locator("#tracking-csv").click();
     await (await csvEvent).saveAs(path.join(output, "live-tracking.csv"));
+    await page.locator(".lab-export-menu").evaluate((el) => (el.open = false));
     mark(
       "live OpenCV, overlays/original feed, pause, resumed IDs, loss/provenance and CSV",
     );
@@ -238,12 +259,14 @@ const fs = require("node:fs/promises"),
       () => !document.querySelector("#tracking-start").disabled,
     );
     await page.locator("#tracking-interval").fill("0.5");
-    await page.locator("#tracking-scale").fill("0.5");
-    await page
-      .locator("#tracking-reference")
-      .fill("Synthetic test calibration only; not microscope calibration");
+    await calibration("#tracking-scale", "0.5");
+    await calibration(
+      "#tracking-reference",
+      "Synthetic test calibration only; not microscope calibration",
+    );
     const bundles = [];
     for (let pass = 0; pass < 2; pass++) {
+      await page.locator("#live-mode-tracking").click();
       await page.locator("#tracking-start").click();
       await page.waitForFunction(
         () =>
@@ -329,7 +352,8 @@ const fs = require("node:fs/promises"),
         .update(Buffer.from(bytes))
         .digest("hex"),
     );
-    await page.locator("#tracking-scale").fill("0");
+    await calibration("#tracking-scale", "0");
+    await page.locator("#live-mode-tracking").click();
     await page.locator("#tracking-start").click();
     await page.waitForFunction(() =>
       document
@@ -342,15 +366,14 @@ const fs = require("node:fs/promises"),
       ),
     );
     await page.locator("#tracking-reset").click();
-    await page.locator("#tracking-scale").fill("0.5");
-    await page
-      .locator("#tracking-replay")
-      .evaluate((video) =>
-        Object.defineProperty(video, "duration", {
-          configurable: true,
-          get: () => Infinity,
-        }),
-      );
+    await calibration("#tracking-scale", "0.5");
+    await page.locator("#tracking-replay").evaluate((video) =>
+      Object.defineProperty(video, "duration", {
+        configurable: true,
+        get: () => Infinity,
+      }),
+    );
+    await page.locator("#live-mode-tracking").click();
     await page.locator("#tracking-start").click();
     await page.waitForFunction(() =>
       document
@@ -369,14 +392,13 @@ const fs = require("node:fs/promises"),
     mark(
       "invalid calibration and unknown-duration rejection without fabricated samples; source/frame hash checks",
     );
+    await page.locator("#live-mode-tracking").click();
     await page.locator("#tracking-start").click();
     await page.waitForFunction(
       () =>
         document.querySelector("#tracking-status").textContent === "RUNNING",
     );
-    await page
-      .getByRole("link", { name: "Measurement workspace", exact: true })
-      .click();
+    await page.locator('[data-view="workspace"]').click();
     await page.waitForTimeout(250);
     assert.equal(
       await page.locator("#tracking-status").textContent(),

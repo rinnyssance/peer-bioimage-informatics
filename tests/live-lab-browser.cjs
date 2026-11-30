@@ -7,10 +7,16 @@ const fs = require("node:fs/promises"),
   assert = require("node:assert/strict");
 
 (async () => {
-  let lastStep = 'launch';
+  let lastStep = "launch";
   let lastPage = null;
-  const mark = step => {lastStep=step;console.log('Live Lab check:',step);};
-  const watchdog=setTimeout(()=>{console.error('Live Lab browser test deadline exceeded at:',lastStep);process.exit(1);},240000);
+  const mark = (step) => {
+    lastStep = step;
+    console.log("Live Lab check:", step);
+  };
+  const watchdog = setTimeout(() => {
+    console.error("Live Lab browser test deadline exceeded at:", lastStep);
+    process.exit(1);
+  }, 240000);
   watchdog.unref();
   const repo = path.resolve(__dirname, ".."),
     dist = path.join(repo, "dist");
@@ -203,6 +209,8 @@ const fs = require("node:fs/promises"),
     );
   }
   async function save(page, selector, name) {
+    if (selector.startsWith("#live-"))
+      await page.locator(".lab-export-menu").evaluate((el) => (el.open = true));
     const waiting = page.waitForEvent("download");
     await page.locator(selector).click();
     const file = path.join(output, name);
@@ -213,12 +221,10 @@ const fs = require("node:fs/promises"),
     for (const base of ["/", "/peer-bioimage-informatics/"]) {
       const { page, context } = await open(base),
         prefix = base === "/" ? "root" : "project";
-      mark(prefix+': discovery and start');
+      mark(prefix + ": discovery and start");
       assert.equal(await page.evaluate(() => window.__requests.length), 0);
-      await page.waitForFunction(() =>
-        document
-          .getElementById("live-devices-count")
-          .textContent.includes("2 video"),
+      await page.waitForFunction(
+        () => document.querySelectorAll("#live-device option").length === 3,
       );
       await page.locator("#live-device").selectOption("test-camera-b");
       await start(page);
@@ -226,13 +232,15 @@ const fs = require("node:fs/promises"),
         audio: false,
         video: { deviceId: { exact: "test-camera-b" } },
       });
+      await page.locator("#lab-drawer-diagnostics").click();
       assert.match(await page.locator("#live-settings").innerText(), /640/);
       assert.match(
         await page.locator("#live-capabilities").innerText(),
         /width/,
       );
       await page.locator("#live-capture").click();
-      mark(prefix+': PNG capture');
+      mark(prefix + ": PNG capture");
+      await page.locator(".lab-export-menu").evaluate((el) => (el.open = true));
       await page.locator("#live-download-still").waitFor();
       const png = await save(
         page,
@@ -256,8 +264,15 @@ const fs = require("node:fs/promises"),
       assert.equal(metadata.physical_calibration, null);
       assert.equal(metadata.camera_label, "Synthetic automated test camera");
       assert.equal("deviceId" in metadata.track_settings, false);
+      await page.locator("#camera-settings").click();
       await page.locator("#live-format").selectOption("video/webm");
-      mark(prefix+': native recording');
+      await page
+        .getByRole("button", { name: "Close Camera settings", exact: true })
+        .click();
+      await page
+        .locator(".lab-export-menu")
+        .evaluate((el) => (el.open = false));
+      mark(prefix + ": native recording");
       await page.locator("#live-record").click();
       await page.waitForFunction(() =>
         document
@@ -267,6 +282,7 @@ const fs = require("node:fs/promises"),
       // Allow native MediaRecorder to encode several actual synthetic video frames.
       await page.waitForTimeout(1300);
       await page.locator("#live-record-stop").click();
+      await page.locator(".lab-export-menu").evaluate((el) => (el.open = true));
       await page.locator("#live-download-clip").waitFor();
       const clip = await save(
         page,
@@ -279,7 +295,7 @@ const fs = require("node:fs/promises"),
       );
       assert.equal(await page.locator("#live-record").isDisabled(), true);
       await page.locator("#live-stop").click();
-      mark(prefix+': recording complete and camera stopped');
+      mark(prefix + ": recording complete and camera stopped");
       assert.equal(
         await page.evaluate(() =>
           window.__streams.every((stream) =>
@@ -296,6 +312,7 @@ const fs = require("node:fs/promises"),
       await page.locator("#pixel-size").fill("0.5");
       await page.locator("#apply-pixel-size").click();
       await page.locator('[data-view="live"]').click();
+      await page.locator("#lab-drawer-captures").click();
       await page.locator("#live-transfer").click();
       await page.locator("#workspace").waitFor({ state: "visible" });
       assert.equal(
@@ -317,7 +334,7 @@ const fs = require("node:fs/promises"),
       const session = JSON.parse(
         await save(page, "#save-session", prefix + "-captured-session.json"),
       );
-      mark(prefix+': measurement transfer');
+      mark(prefix + ": measurement transfer");
       assert.equal(session.version, 2);
       assert.equal(session.scale, null);
       assert.equal(session.image.example, false);
@@ -325,12 +342,17 @@ const fs = require("node:fs/promises"),
       assert.match(session.image.source, /Synthetic automated test camera/);
       assert.equal(session.image.raster.width, 640);
       await page.locator('[data-view="live"]').click();
+      await page.locator("#lab-drawer-captures").click();
       await page.locator("#live-discard-still").click();
+      await page
+        .locator(".lab-export-menu")
+        .evaluate((el) => (el.open = false));
+      await page.locator("#lab-drawer-captures").click();
       await page.locator("#live-discard-clip").click();
       await page.waitForTimeout(1200);
       assert.equal(await page.evaluate(() => window.__objectURLs.size), 0);
       await start(page);
-      mark(prefix+': second stream and route cleanup');
+      mark(prefix + ": second stream and route cleanup");
       await page.locator("#live-record").click();
       await page.waitForTimeout(400);
       await page.locator('[data-view="observations"]').click();
@@ -340,11 +362,16 @@ const fs = require("node:fs/promises"),
         ),
       );
       await page.locator('[data-view="live"]').click();
+      await page.locator(".lab-export-menu").evaluate((el) => (el.open = true));
       await page.locator("#live-download-clip").waitFor();
-      assert.match(await page.locator("#live-status").innerText(), /STOPPED/);
+      assert.match(await page.locator("#live-status").innerText(), /stopped/i);
+      await page
+        .locator(".lab-export-menu")
+        .evaluate((el) => (el.open = false));
+      await page.locator("#lab-drawer-captures").click();
       await page.locator("#live-discard-clip").click();
-      mark(prefix+': responsive layouts');
-      for (const width of [320, 390, 768, 1440]) {
+      mark(prefix + ": responsive layouts");
+      for (const width of [320, 390, 768, 945, 1000, 1100, 1250, 1366, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 });
         for (let theme = 0; theme < 2; theme++) {
           assert.equal(
@@ -354,6 +381,16 @@ const fs = require("node:fs/promises"),
             false,
             `${prefix} ${width}`,
           );
+          // A wrapped navigation row must remain inside the header, above acquisition.
+          const layout = await page.evaluate(() => {
+            const header=document.querySelector(".live-shell .masthead").getBoundingClientRect();
+            const toolbar=document.querySelector(".lab-toolbar").getBoundingClientRect();
+            const nav=document.querySelector(".masthead nav").getBoundingClientRect();
+            return {headerBottom:header.bottom,toolbarTop:toolbar.top,navBottom:nav.bottom,pageScroll:document.documentElement.scrollHeight>innerHeight};
+          });
+          assert.ok(layout.navBottom <= layout.headerBottom + 1,`navigation escapes header at ${width}`);
+          assert.ok(layout.headerBottom <= layout.toolbarTop + 1,`header overlaps camera toolbar at ${width}`);
+          assert.equal(layout.pageScroll,false,`vertical page overflow at ${width}`);
           await page.locator("#theme").click();
         }
       }
@@ -362,7 +399,7 @@ const fs = require("node:fs/promises"),
           ": no automatic permission request; discovery/selection; full-resolution PNG; native playable WebM; capture metadata and uncalibrated session transfer; stop/navigation cleanup; URL release; responsive themes",
       );
       await context.close();
-      mark(prefix+': context closed');
+      mark(prefix + ": context closed");
     }
     for (const [mode, text] of [
       ["denied", "denied"],
@@ -372,7 +409,7 @@ const fs = require("node:fs/promises"),
       ["empty", "no live video track"],
     ]) {
       const { page, context } = await open("/", mode);
-      mark('error state: '+mode);
+      mark("error state: " + mode);
       await page.locator("#live-start").click();
       await page.locator("#live-error").waitFor();
       assert.ok((await page.locator("#live-error").innerText()).includes(text));
@@ -383,7 +420,7 @@ const fs = require("node:fs/promises"),
       "Denied permission, absent/busy devices, failed constraints and empty streams render errors without fabricated preview",
     );
     for (const leave of ["cancel", "navigate"]) {
-      mark('late permission: '+leave);
+      mark("late permission: " + leave);
       const { page, context } = await open("/", "pending");
       await page.locator("#live-start").click();
       await page.waitForFunction(
@@ -410,9 +447,13 @@ const fs = require("node:fs/promises"),
       await page.evaluate(() => {
         window.__mode = "applyfail";
       });
+      await page.locator("#camera-settings").click();
       await page.locator(".live-requests summary").click();
       await page.locator("#live-width").fill("640");
       await page.locator("#live-apply").click();
+      await page
+        .getByRole("button", { name: "Close Camera settings", exact: true })
+        .click();
       await page.locator("#live-error").waitFor();
       assert.equal(await page.locator("#live-capture").isDisabled(), false);
       await page.evaluate(() => {
@@ -420,10 +461,11 @@ const fs = require("node:fs/promises"),
         track.stop();
         track.dispatchEvent(new Event("ended"));
       });
-      await page.waitForFunction(
-        () =>
-          document.getElementById("live-status").textContent ===
-          "CONNECTION ERROR",
+      await page.waitForFunction(() =>
+        document
+          .getElementById("live-status")
+          .textContent.toLowerCase()
+          .includes("camera error"),
       );
       assert.equal(
         await page.locator("#live-video").evaluate((video) => video.srcObject),
@@ -437,6 +479,7 @@ const fs = require("node:fs/promises"),
     {
       const { page, context } = await open("/", "noCapabilities");
       await start(page);
+      await page.locator("#lab-drawer-diagnostics").click();
       assert.match(
         await page.locator("#live-capabilities").innerText(),
         /not exposed/,
@@ -473,14 +516,33 @@ const fs = require("node:fs/promises"),
     );
     console.log(JSON.stringify(result, null, 2));
   } catch (failure) {
-    console.error('Failure at:',lastStep,failure);
-    if(lastPage && !lastPage.isClosed()) {
-      console.error(await lastPage.evaluate(()=>[...document.querySelectorAll('#live *')].filter(element=>element.getBoundingClientRect().right>innerWidth+1).map(element=>({tag:element.tagName,id:element.id,className:element.className,width:Math.round(element.getBoundingClientRect().width),right:Math.round(element.getBoundingClientRect().right)})).slice(0,30)));
-      await lastPage.screenshot({path:path.join(output,'live-failure.png'),fullPage:true});
+    console.error("Failure at:", lastStep, failure);
+    if (lastPage && !lastPage.isClosed()) {
+      console.error(
+        await lastPage.evaluate(() =>
+          [...document.querySelectorAll("#live *")]
+            .filter(
+              (element) =>
+                element.getBoundingClientRect().right > innerWidth + 1,
+            )
+            .map((element) => ({
+              tag: element.tagName,
+              id: element.id,
+              className: element.className,
+              width: Math.round(element.getBoundingClientRect().width),
+              right: Math.round(element.getBoundingClientRect().right),
+            }))
+            .slice(0, 30),
+        ),
+      );
+      await lastPage.screenshot({
+        path: path.join(output, "live-failure.png"),
+        fullPage: true,
+      });
     }
     throw failure;
   } finally {
-    mark('teardown');
+    mark("teardown");
     await browser.close();
     await new Promise((resolve) => server.close(resolve));
     clearTimeout(watchdog);

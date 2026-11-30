@@ -10,7 +10,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 from skimage import color, exposure, filters, measure, morphology, segmentation
 
-ENGINE_VERSION = "peer-watershed-2026-11-29.1"
+ENGINE_VERSION = "peer-watershed-live-2026-11-29.2"
 MAX_PIXELS = 4_000_000
 
 
@@ -38,21 +38,33 @@ def decode_png(value):
 def parameters(values):
     defaults = dict(preset="interiors", channel="red", sigma=0.8, gamma=1, threshold=-1,
                     min_area=40, max_area=10000, seed_distance=8, close_radius=0,
-                    exclude_border=True)
+                    exclude_border=True, threshold_mode="legacy", adaptive_block=35,
+                    open_radius=0, roi=None)
     if set(values) - set(defaults):
         raise ValueError("Unknown processing parameter")
     p = defaults | values
     if p["preset"] not in ["interiors", "bright", "dark"] or p["channel"] not in ["gray", "red", "green", "blue"]:
         raise ValueError("Unknown preset or channel")
+    if p['threshold_mode'] not in ['legacy', 'fixed', 'otsu', 'adaptive']:
+        raise ValueError('Unknown threshold mode')
     for key, low, high in [("sigma", 0, 5), ("gamma", .1, 3), ("threshold", -1, 1), ("min_area", 1, MAX_PIXELS),
-                           ("max_area", 1, MAX_PIXELS), ("seed_distance", 1, 100), ("close_radius", 0, 5)]:
+                           ("max_area", 1, MAX_PIXELS), ("seed_distance", 1, 100), ("close_radius", 0, 5),
+                           ('open_radius', 0, 5), ('adaptive_block', 3, 101)]:
         p[key] = float(p[key])
         if not np.isfinite(p[key]) or not low <= p[key] <= high:
             raise ValueError(f"Invalid {key}")
-    for key in ["min_area", "max_area", "seed_distance", "close_radius"]:
+    for key in ["min_area", "max_area", "seed_distance", "close_radius", 'open_radius', 'adaptive_block']:
         if not p[key].is_integer():
             raise ValueError(f"{key} must be an integer")
         p[key] = int(p[key])
+    if p['adaptive_block'] % 2 != 1:
+        raise ValueError('Adaptive block must be odd')
+    if p['roi'] is not None:
+        roi = p['roi']
+        if (not isinstance(roi, list) or len(roi) != 4 or
+                any(not isinstance(v, (int, float)) or not np.isfinite(v) for v in roi) or
+                not (0 <= roi[0] < roi[2] <= 1 and 0 <= roi[1] < roi[3] <= 1)):
+            raise ValueError('ROI must be normalized [left, top, right, bottom]')
     if p["min_area"] > p["max_area"] or type(p["exclude_border"]) is not bool:
         raise ValueError("Invalid area range or border flag")
     return p
@@ -67,6 +79,8 @@ def rle(labels):
 
 def segment(payload):
     start = time.perf_counter()
+    live = payload.get('live') is True
+    diagnostics = not live or payload.get('diagnostics') is True
     rgb, raw = decode_png(payload.get("image"))
     p = parameters(payload.get("parameters", {}))
     if p["channel"] == "gray":
@@ -79,7 +93,9 @@ def segment(payload):
     normalized = exposure.rescale_intensity(gray, in_range=(low, high), out_range=(0, 1))
     processed = filters.gaussian(normalized, sigma=p["sigma"], preserve_range=True)
     processed = exposure.adjust_gamma(np.clip(processed, 0, 1), gamma=p["gamma"])
-    threshold = float(filters.threshold_otsu(processed)) if p["threshold"] == -1 else p["threshold"]
+    threshold = float(filters.threshold_otsu(processed)) if p['threshold_mode'] == 'otsu' or (p['threshold_mode'] == 'legacy' and p["threshold"] == -1) else max(0, p["threshold"])
+    if p['threshold_mode'] == 'adaptive':
+        threshold = filters.threshold_local(processed, p['adaptive_block'], method='gaussian')
     foreground = processed < threshold if p["preset"] == "dark" else processed > threshold
     if p["preset"] == "bright":
         # Nucleoli are holes in fluorescent intensity, not separate background
@@ -87,6 +103,18 @@ def segment(payload):
         foreground = ndi.binary_fill_holes(foreground)
     if p["close_radius"]:
         foreground = morphology.binary_closing(foreground, morphology.disk(p["close_radius"]))
+    if p['open_radius']:
+        foreground = morphology.opening(foreground, morphology.disk(p['open_radius']), mode="ignore")
+    if p['roi'] is not None:
+        left, top, right, bottom = p['roi']
+        allowed = np.zeros(foreground.shape, bool)
+        y0, y1 = int(top * rgb.shape[0]), int(bottom * rgb.shape[0])
+        x0, x1 = int(left * rgb.shape[1]), int(right * rgb.shape[1])
+        allowed[y0:y1, x0:x1] = True
+        foreground &= allowed
+        if p['exclude_border']:
+            inner = ndi.binary_erosion(allowed)
+            foreground = segmentation.clear_border(foreground, mask=inner)
     foreground = morphology.remove_small_objects(foreground, max_size=p["min_area"] - 1)
     if p["exclude_border"]:
         foreground = segmentation.clear_border(foreground)
@@ -124,14 +152,24 @@ def segment(payload):
         warnings = ["Unvalidated candidate; manual review required"]
         if min(y0, x0) == 0 or y1 == rgb.shape[0] or x1 == rgb.shape[1]:
             warnings.append("Touches image border")
-        if region.solidity < .8:
+        if not live and region.solidity < .8:
             warnings.append("Irregular/concave region: possible merge or artifact")
+        perimeter = float(region.perimeter_crofton)
+        minor = float(region.axis_minor_length)
         cells.append(dict(id=int(region.label), x_px=float(x), y_px=float(y), area_px2=int(region.area),
+                          perimeter_px=perimeter, perimeter_method='Crofton 4-direction pixel estimate',
+                          circularity=float(4 * np.pi * region.area / perimeter**2) if perimeter else None,
+                          aspect_ratio=float(region.axis_major_length / minor) if minor else None,
                           bbox=[int(x0), int(y0), int(x1), int(y1)], review=warnings))
-    boundaries = segmentation.find_boundaries(labels, mode="inner")
-    overlay = np.zeros((*labels.shape, 4), dtype=np.uint8)
-    overlay[boundaries] = [125, 255, 190, 255]
-    colored = color.label2rgb(labels, bg_label=0, bg_color=(0, 0, 0))
+    images = {}
+    if diagnostics:
+        boundaries = segmentation.find_boundaries(labels, mode="inner")
+        overlay = np.zeros((*labels.shape, 4), dtype=np.uint8)
+        overlay[boundaries] = [125, 255, 190, 255]
+        colored = color.label2rgb(labels, bg_label=0, bg_color=(0, 0, 0))
+        images = dict(preprocessed=png_url(np.uint8(np.clip(processed, 0, 1) * 255)),
+                      threshold=png_url(np.uint8(foreground) * 255), boundaries=png_url(overlay),
+                      masks=png_url(np.uint8(colored * 255)))
     warnings = ["Experimental instance proposals, not validated cell identities or membrane measurements."]
     if not cells:
         warnings.append("ZERO instances survived filtering: inspect foreground, threshold, size range and polarity.")
@@ -140,11 +178,9 @@ def segment(payload):
         warnings.append("Very low/high foreground fraction; likely unsuitable threshold or background separation.")
     return dict(engine=ENGINE_VERSION, library_versions={n: version(n) for n in ["scikit-image", "numpy", "scipy", "pandas", "Pillow"]},
                 width=rgb.shape[1], height=rgb.shape[0], source_sha256=hashlib.sha256(raw).hexdigest(),
-                parameters=p, effective_threshold=threshold, foreground_fraction=fraction,
+                parameters=p, effective_threshold=float(np.mean(threshold)), foreground_fraction=fraction,
                 foreground_components=int(component_count), seeds=int(markers.max()), count=len(cells),
-                cells=cells, labels_rle=rle(labels), label_mask_png=png_url(labels),
-                images=dict(preprocessed=png_url(np.uint8(np.clip(processed, 0, 1) * 255)),
-                            threshold=png_url(np.uint8(foreground) * 255), boundaries=png_url(overlay),
-                            masks=png_url(np.uint8(colored * 255))), warnings=warnings,
+                cells=cells, labels_rle=rle(labels), label_mask_png=png_url(labels) if not live else None,
+                images=images, output_profile='live-compact' if live else 'still-full', warnings=warnings,
                 target="candidate cell interiors/compartments" if p["preset"] == "interiors" else "candidate foreground objects/nuclei",
                 elapsed_processing_s=time.perf_counter() - start)
