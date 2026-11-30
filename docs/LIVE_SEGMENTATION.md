@@ -1,26 +1,26 @@
 # Local live instance segmentation — development phase
 
-The published v0.2.0 tag is preserved. The `codex/live-instance-segmentation` development branch adds automatic local watershed sampling; these changes are separate from the published release and hosted website. No cloud service or machine-learning weights are installed. Biological identities and trajectories are unvalidated.
+Peer Web runs OpenCV.js on the device. Peer Local uses the scikit-image engine at 127.0.0.1:4174. Both propose candidates, and identities and velocities require review. Public hosting makes no requests to the loopback service.
 
 ## Start and operate
 
-Use `Start-Peer.ps1 -Install` after dependency inputs change, or run the existing local Python environment with `python local_engine/server.py` and the frontend on HTTP localhost:4173 or 4183. Restart the Python process after source changes. Both pieces must come from this checkout. Public GitHub Pages cannot connect to this loopback engine. No CORS/security exception has been added.
+On Peer Web, open Live Lab in a camera-capable browser and grant camera access. For the Python engine, launch Peer Local using `Start-Peer.ps1` after installing its dependencies. Use the same checkout for the local frontend and engine.
 
-To try this development version in a separate directory:
-
-```powershell
-git clone --branch codex/live-instance-segmentation https://github.com/rinnyssance/peer-bioimage-informatics.git peer-live-development
-Set-Location peer-live-development
-.\Start-Peer.ps1 -Install
-```
-
-CI runs the public examples and segmentation unit tests. The additional real-footage browser suite requires an explicitly selected local microscopy recording through `PEER_MICROSCOPY_VIDEO`; it has no synthetic fallback. Private recordings, captured frames and local review evidence are not included in the repository or uploaded to CI.
-
-Select a camera in the acquisition toolbar and start it. In **Observe**, choose **Start Live Segmentation**, or switch to **Segment → Live sampling → Start**. **Observe** always shows the unmodified feed. **Segment → Snapshot** contains the existing still-image engine; **Track** retains OpenCV contours, recorded-video analysis and trajectories. Switch the right panel between Controls and Region inspector. Click a mask or a Measurements row to select a candidate. IDs are off by default.
+Select a camera in the acquisition toolbar and start it. In **Observe**, choose **Start Segment & Track**, or switch to **Segment → Live sampling → Start Segment & Track**. **Observe** always shows the unmodified feed. **Segment → Snapshot** contains the existing still-image engine; **Track** retains OpenCV contours, recorded-video analysis and trajectories. Switch the right panel between Controls and Region inspector. Click a mask or a Measurements row to select a candidate. IDs are off by default.
 
 Camera settings contains discovery, recording formats and resolution requests. Calibration has its own dialog. Algorithm, sampling and movement controls are in Advanced Settings. Measurements, Analysis, Captures and Diagnostics share the resizable, collapsible results drawer. Download from the single Export menu. Internal panels scroll; the desktop workspace fits the window. Drag the drawer separator or use its arrow keys. Contextual Help retains the scientific and privacy guidance.
 
 Only one local request is in flight. The next sampling cadence is the larger of the requested interval and 1.25 times the exponentially weighted processing round-trip time; it is not a promise of 2 FPS. Original and processing PNGs share one encoding/transfer when dimensions match. Compact results omit debug images unless requested; numeric masks and required measurements are preserved. A finite adaptive timeout pauses on failure with a recovery message. A uniform/featureless frame is recorded as a failed sample and sampling continues, rather than terminating the entire run.
+
+Captured stills and completed recordings are saved automatically in the browser’s Library. Use Captures to check save status or retry a failed write. Pause a live segmentation run and choose **Save run to Library** to keep the original samples, candidate masks, identities, timings and calibration. Still segmentation and contour tracking have save actions in their export controls. The Library shares a 200-entry and 128 MiB limit. Download backups before clearing browser data or switching to a different browser or site.
+
+### Browser engine
+
+The browser engine uses channel selection, an 8-bit foreground threshold and connected components for enclosed interiors. Compact-object presets use a per-component distance transform for seeds and OpenCV watershed. The compact-object seed setting adjusts the core fraction in this engine. Pixel perimeter counts exposed four-neighbor edges, so its values are method-dependent. The Python engine preserves its existing different normalization, seeding and perimeter estimator. The result records the engine and parameters. Do not combine measurements from different engines without assessing that difference.
+
+The live overlay and temporal association are evaluated separately. The age and scene-change guard falls back to the matching analyzed frame when a mask cannot be drawn on the current video. Association can continue between compatible analyzed samples. A major field change or a skipped flat frame breaks continuity. Closely spaced or overlapping candidates may still swap IDs. These checks do not establish biological motion or identity.
+
+OpenCV watershed and its supporting operations are credited in the [OpenCV watershed tutorial](https://docs.opencv.org/4.1.2/d7/d1c/tutorial_js_watershed.html). See the repository's third-party notices for OpenCV.js and TechStark attribution.
 
 ## Pipeline and limitations
 

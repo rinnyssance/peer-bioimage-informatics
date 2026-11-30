@@ -4,7 +4,7 @@ This phase adds visible processing evidence and a CPU-only **scikit-image instan
 
 ## Peer Local setup and mode boundary
 
-See [Windows installation and startup](WINDOWS.md). `Start-Peer.ps1 -Install` prepares a pinned isolated Python3.12 environment and a verified frontend, then launches localhost4173 plus Python4174. Subsequent starts use `Start-Peer.ps1`. For manual development, localhost4173/4183 are the approved API origins. Public Peer Web explains this installation requirement and does not probe localhost. No API security rule is relaxed for hosted pages.
+See [Windows installation and startup](WINDOWS.md). `Start-Peer.ps1 -Install` prepares a pinned isolated Python3.12 environment and a verified frontend, then launches localhost4173 plus Python4174. Subsequent starts use `Start-Peer.ps1`. For manual development, localhost4173/4183 are the approved API origins. Peer Web uses its browser engine and does not probe localhost. The methods below describe the separate Python engine. No API security rule is relaxed for hosted pages.
 
 The visible interface version is v0.2.0, Experimental Research Preview; the scientific local development engine version is `peer-watershed-live-2026-11-29.2` for reproducibility. OpenCV.js tracking needs no Python process. Still watershed needs the additional local CPU process, without a GPU or model weights.
 

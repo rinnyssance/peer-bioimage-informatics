@@ -92,6 +92,22 @@ export function saveSpecimen(summary, session) {
   });
 }
 
+export function saveLibraryAsset({ id, kind, name, blob, metadata }) {
+  return saveSpecimen(
+    {
+      id,
+      kind,
+      name,
+      metadata,
+      collection: "Live Lab & analysis",
+      tags: [kind],
+      notes: "",
+      updatedAt: new Date().toISOString(),
+    },
+    blob,
+  );
+}
+
 export function removeSpecimen(id) {
   return transaction("readwrite", (tx) => {
     tx.objectStore(STORE).delete(id);

@@ -7,7 +7,110 @@ import {
   removeSpecimen,
   saveSpecimen,
 } from "../specimen-library.js";
-import { LabDialog } from "./LabUI.jsx";
+import { LabDialog, CandidateAnalysis, CandidateTable } from "./LabUI.jsx";
+import { useObjectURL } from "../hooks/useLiveLab.js";
+import { instanceCSV } from "../live-segmentation.js";
+
+function SavedAsset({ asset, onClose, onUseRecording }) {
+  const { item, blob, run } = asset;
+  const url = useObjectURL(item.kind === "recording" ? blob : null);
+  const [sample, setSample] = useState(() =>
+    Math.max(0, (run?.frames?.length || 1) - 1),
+  );
+  const [selected, setSelected] = useState(0);
+  const frame = run?.frames?.[sample];
+  const frameSource =
+    frame?.source_png || frame?.original_png || run?.source?.original_encoded;
+  const cells = frame?.result?.cells || run?.result?.cells || [];
+  return (
+    <LabDialog
+      title={item.kind === "recording" ? "Saved recording" : "Saved analysis"}
+      open
+      onClose={onClose}
+    >
+      <p>{item.name}</p>
+      {url && (
+        <>
+          <video
+            className="library-asset-preview"
+            src={url}
+            controls
+            playsInline
+            preload="metadata"
+          />
+          <button
+            onClick={() =>
+              onUseRecording(
+                new File([blob], item.name, { type: blob.type }),
+                item.metadata,
+              )
+            }
+          >
+            Analyze in Live Lab
+          </button>
+        </>
+      )}
+      {frameSource && (
+        <img
+          className="library-asset-preview"
+          src={frameSource}
+          alt="Original analyzed image"
+        />
+      )}
+      {run?.frames?.length > 0 && (
+        <label>
+          Analyzed sample
+          <select
+            value={sample}
+            onChange={(event) => {
+              setSample(Number(event.target.value));
+              setSelected(0);
+            }}
+          >
+            {run.frames.map((value, index) => (
+              <option value={index} key={index}>
+                Sample {value.sample ?? index + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {run && (
+        <>
+          <p className="fine">
+            {item.metadata?.engine} · {item.metadata?.observations ?? 0} saved
+            rows or candidates
+          </p>
+          {frame?.result?.failed && <p>{frame.result.error}</p>}
+          {cells.length > 0 && (
+            <>
+              <CandidateAnalysis
+                cells={cells}
+                selected={selected}
+                onSelect={setSelected}
+                calibrated={Boolean(run.calibration)}
+              />
+              <CandidateTable
+                cells={cells}
+                selected={selected}
+                onSelect={setSelected}
+              />
+            </>
+          )}
+          {run.format === "peer-live-instances-v1" && (
+            <button
+              onClick={() =>
+                download(instanceCSV(run.rows), "peer-live-candidates.csv")
+              }
+            >
+              Download candidate CSV
+            </button>
+          )}
+        </>
+      )}
+    </LabDialog>
+  );
+}
 
 function thumbnail(bitmap) {
   const canvas = document.createElement("canvas");
@@ -22,12 +125,19 @@ function thumbnail(bitmap) {
   return canvas.toDataURL("image/png");
 }
 
-export default function SpecimenLibrary({ active, saving, onClose, wb }) {
+export default function SpecimenLibrary({
+  active,
+  saving,
+  onClose,
+  wb,
+  onUseRecording,
+}) {
   const [items, setItems] = useState([]);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [opened, setOpened] = useState(null);
+  const [asset, setAsset] = useState(null);
   const [replaceSaved, setReplaceSaved] = useState(false);
   const form = useRef(null);
   const image = wb.model.image;
@@ -118,8 +228,38 @@ export default function SpecimenLibrary({ active, saving, onClose, wb }) {
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
+  function openItem(item, blob) {
+    if (!item.kind)
+      return wb.importSession(blob).then((reopened) => {
+        if (reopened) setOpened(item);
+      });
+    if (item.kind === "capture") {
+      return wb.openImage(
+        new File([blob], item.name, { type: blob.type }),
+        JSON.stringify(item.metadata),
+      );
+    }
+    if (item.kind === "recording") {
+      setAsset({ item, blob });
+      return;
+    }
+    return blob
+      .text()
+      .then((data) => setAsset({ item, blob, run: JSON.parse(data) }));
+  }
   return (
     <>
+      {asset && (
+        <SavedAsset
+          key={asset.item.id}
+          asset={asset}
+          onClose={() => setAsset(null)}
+          onUseRecording={(file, metadata) => {
+            setAsset(null);
+            onUseRecording(file, metadata);
+          }}
+        />
+      )}
       <LabDialog
         title="Save specimen to Library"
         open={saving}
@@ -200,11 +340,15 @@ export default function SpecimenLibrary({ active, saving, onClose, wb }) {
         <div className="library-cards">
           {matches.map((item) => (
             <article key={item.id} className="panel">
-              <img src={item.thumbnail} alt="" width="160" height="112" />
+              {item.thumbnail && (
+                <img src={item.thumbnail} alt="" width="160" height="112" />
+              )}
               <h2>{item.name}</h2>
               <p>
-                {item.collection || "Unfiled"} · {item.measurements}{" "}
-                observations
+                {item.collection || "Unfiled"} ·{" "}
+                {item.kind
+                  ? item.kind.replaceAll("-", " ")
+                  : `${item.measurements} observations`}
               </p>
               {item.tags.length > 0 && <p>{item.tags.join(", ")}</p>}
               {item.notes && <p>{item.notes}</p>}
@@ -212,12 +356,15 @@ export default function SpecimenLibrary({ active, saving, onClose, wb }) {
                 <button
                   disabled={busy}
                   onClick={() =>
-                    useSaved(item, async (session) => {
-                      if (await wb.importSession(session)) setOpened(item);
-                    })
+                    useSaved(item, (session) => openItem(item, session))
                   }
                 >
-                  Open specimen
+                  {item.kind === "recording"
+                    ? "Play recording"
+                    : item.kind?.endsWith("segmentation") ||
+                        item.kind === "tracking"
+                      ? "Open analysis"
+                      : "Open specimen"}
                 </button>
                 <button
                   disabled={busy}
@@ -225,13 +372,17 @@ export default function SpecimenLibrary({ active, saving, onClose, wb }) {
                     useSaved(item, (session) =>
                       download(
                         session,
-                        "peer-session-v2.json",
-                        "application/json",
+                        item.kind === "capture" || item.kind === "recording"
+                          ? item.name
+                          : item.kind
+                            ? `peer-${item.kind}-${item.id}.json`
+                            : "peer-session-v2.json",
+                        session.type,
                       ),
                     )
                   }
                 >
-                  Export session
+                  {item.kind ? "Download" : "Export session"}
                 </button>
                 <button
                   disabled={busy}

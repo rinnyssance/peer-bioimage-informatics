@@ -34,6 +34,7 @@ export default function App() {
     { pathname } = useLocation();
   const active = pathname.slice(1) || "workspace";
   const [liveVisited, setLiveVisited] = useState(false);
+  const [libraryRecording, setLibraryRecording] = useState(null);
   const [savingSpecimen, setSavingSpecimen] = useState(false);
   const [segmentOpen, setSegmentOpen] = useState(false);
   const [comparison, setComparison] = useState("processed");
@@ -325,6 +326,10 @@ export default function App() {
           saving={savingSpecimen}
           onClose={() => setSavingSpecimen(false)}
           wb={wb}
+          onUseRecording={(file, metadata) => {
+            setLibraryRecording({ file, metadata });
+            navigate("/live");
+          }}
         />
         <SpecimenArchive
           active={active === "specimens"}
@@ -337,6 +342,8 @@ export default function App() {
             active={active === "live"}
             onTransfer={wb.openImage}
             transferring={model.loading}
+            libraryRecording={libraryRecording}
+            onRecordingLoaded={() => setLibraryRecording(null)}
           />
         )}
         {segmentOpen && model.image && (

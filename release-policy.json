@@ -88,6 +88,7 @@
     "scripts/verify-release.mjs",
     "src/App.jsx",
     "src/browser-io.js",
+    "src/browser-segmentation.js",
     "src/canvas-render.js",
     "src/components/CellSegmentation.jsx",
     "src/components/DraftRecoveryPanel.jsx",

@@ -19,26 +19,28 @@ const { spawn, execFileSync } = require("node:child_process");
     process.env.PEER_TEST_OUTPUT_DIR ||
     path.join(require("node:os").tmpdir(), "peer-live-instances-" + Date.now());
   await fs.mkdir(output, { recursive: true });
+  const browserEngine = process.env.PEER_BROWSER_ENGINE === "1";
   let api, browser, context, server;
   const errors = [];
   let page;
   try {
-    try {
-      const h = await fetch("http://127.0.0.1:4174/health");
-      assert.match((await h.json()).engine, /watershed-live/);
-    } catch {
-      api = spawn(
-        process.env.PEER_PYTHON_PATH || "python",
-        ["-u", "local_engine/server.py"],
-        { cwd: root, windowsHide: true, stdio: "ignore" },
-      );
-      for (let i = 0; i < 300; i++) {
-        await new Promise((r) => setTimeout(r, 200));
-        try {
-          if ((await fetch("http://127.0.0.1:4174/health")).ok) break;
-        } catch {}
+    if (!browserEngine)
+      try {
+        const h = await fetch("http://127.0.0.1:4174/health");
+        assert.match((await h.json()).engine, /watershed-live/);
+      } catch {
+        api = spawn(
+          process.env.PEER_PYTHON_PATH || "python",
+          ["-u", "local_engine/server.py"],
+          { cwd: root, windowsHide: true, stdio: "ignore" },
+        );
+        for (let i = 0; i < 300; i++) {
+          await new Promise((r) => setTimeout(r, 200));
+          try {
+            if ((await fetch("http://127.0.0.1:4174/health")).ok) break;
+          } catch {}
+        }
       }
-    }
     server = http.createServer(async (req, res) => {
       try {
         const name = decodeURIComponent(
@@ -72,7 +74,9 @@ const { spawn, execFileSync } = require("node:child_process");
         res.end();
       }
     });
-    const port = Number(process.env.PEER_LIVE_TEST_PORT || 4183);
+    const port = Number(
+      process.env.PEER_LIVE_TEST_PORT || (browserEngine ? 4185 : 4183),
+    );
     await new Promise((resolve, reject) => {
       server.once("error", reject);
       server.listen(port, "127.0.0.1", resolve);
@@ -132,6 +136,11 @@ const { spawn, execFileSync } = require("node:child_process");
       setInterval(() => window.__beats++, 50);
     });
     page = await context.newPage();
+    const loopbackRequests = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).port === "4174")
+        loopbackRequests.push(request.url());
+    });
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("dialog", (d) => d.accept());
     await page.goto(`http://127.0.0.1:${port}/#/live`, {
@@ -335,12 +344,66 @@ const { spawn, execFileSync } = require("node:child_process");
     }
     await page.locator("#live-mode-observation").click();
     assert.equal(await page.evaluate(ink), 0);
-    await page.locator('[data-view="observations"]').click();
-    assert.equal(
-      await page.evaluate(() => window.__sourceTrack.readyState),
-      "ended",
-    );
+    if (browserEngine) {
+      await page.locator("#live-mode-segmentation").click();
+      await page.getByRole("button", { name: "Save run to Library" }).click();
+      await page.getByText("Saved to Library", { exact: true }).waitFor();
+      await page.locator("#live-mode-observation").click();
+      await page.locator("#lab-drawer-captures").click();
+      await page.locator("#live-capture").click();
+      await page
+        .getByText("Still: Saved to Library", { exact: true })
+        .waitFor();
+      await page.locator("#live-record").click();
+      await page.waitForTimeout(1200);
+      await page.locator("#live-record-stop").click();
+      await page
+        .getByText("Recording: Saved to Library", { exact: true })
+        .waitFor();
+      await page.locator('[data-view="specimens"]').click();
+      assert.equal(
+        await page.evaluate(() => window.__sourceTrack.readyState),
+        "ended",
+      );
+      await page.reload();
+      await page
+        .getByRole("button", { name: "Play recording", exact: true })
+        .click();
+      await page
+        .getByRole("dialog", { name: "Saved recording" })
+        .locator("video")
+        .waitFor();
+      await page.getByRole("button", { name: "Close Saved recording" }).click();
+      await page
+        .getByRole("button", { name: "Open analysis", exact: true })
+        .click();
+      await page
+        .getByRole("dialog", { name: "Saved analysis" })
+        .getByRole("img", { name: "Original analyzed image" })
+        .waitFor();
+      await page.getByRole("button", { name: "Close Saved analysis" }).click();
+      await page
+        .getByRole("button", { name: "Open specimen", exact: true })
+        .click();
+      await page.waitForURL("**/#/workspace");
+    } else {
+      await page.locator('[data-view="observations"]').click();
+      assert.equal(
+        await page.evaluate(() => window.__sourceTrack.readyState),
+        "ended",
+      );
+    }
     assert.deepEqual(errors, []);
+    if (browserEngine) assert.deepEqual(loopbackRequests, []);
+    assert.ok(
+      bundle.frames.some(
+        (frame) =>
+          frame.result.engine ===
+          (browserEngine
+            ? "peer-opencv-instances-1"
+            : "peer-watershed-live-2026-11-29.2"),
+      ),
+    );
     const latencies = bundle.frames
       .filter((f) => !f.result.failed)
       .map((f) => f.latency_ms)
@@ -354,6 +417,10 @@ const { spawn, execFileSync } = require("node:child_process");
         "Actual recorded microscopy, replayed at native playback speed through a MediaStream adapter",
       physical_camera_tested: false,
       mocked_segmentation: false,
+      engine: bundle.engine,
+      matched_rows: bundle.rows.filter(
+        (row) => row.identity_status === "matched" && !row.uncertain,
+      ).length,
       desktop_sizes: [
         [1366, 768],
         [1440, 900],

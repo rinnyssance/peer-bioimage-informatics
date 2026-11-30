@@ -18,6 +18,7 @@ import { loadOpenCV, detectContours } from "../tracking-opencv.js";
 import { download } from "../browser-io.js";
 import { useObjectURL } from "../hooks/useLiveLab.js";
 import { trackDiagnostics } from "../live-media.js";
+import { saveLibraryAsset } from "../specimen-library.js";
 
 const LIMIT = { samples: 120, bytes: 64 * 1024 * 1024, rows: 20000 };
 function grayPreview(bytes, width, height) {
@@ -91,10 +92,14 @@ export default function LiveTracking({
   slots = {},
   onInspect,
   onSource,
+  libraryRecording,
+  onRecordingLoaded,
 }) {
   const [source, setSource] = useState("live"),
     [file, setFile] = useState(null),
     [fileReady, setFileReady] = useState(false);
+  const [savedRun, setSavedRun] = useState("");
+  const recordingMetadata = useRef(null);
   useEffect(() => {
     onSource?.(source);
   }, [source]);
@@ -215,7 +220,7 @@ export default function LiveTracking({
         "Discard this tracking run and retained frames? Export first to preserve them.",
       )
     )
-      return;
+      return false;
     end("idle");
     run.current = null;
     setPipeline((previous) => ({ engine: previous.engine, frames: 0 }));
@@ -223,7 +228,20 @@ export default function LiveTracking({
     setError("");
     setSummary({ samples: 0, objects: 0, rows: 0, warnings: 0, bytes: 0 });
     if (replay.current) replay.current.currentTime = 0;
+    return true;
   }
+  useEffect(() => {
+    if (!active || !libraryRecording) return;
+    if (run.current && !reset()) {
+      onRecordingLoaded?.();
+      return;
+    }
+    setSource("file");
+    recordingMetadata.current = libraryRecording.metadata;
+    setFileReady(false);
+    setFile(libraryRecording.file);
+    onRecordingLoaded?.();
+  }, [active, libraryRecording]);
   function draw(objects, width, height) {
     const canvas = (source === "live" ? overlay : replayOverlay).current;
     if (!canvas) return;
@@ -301,6 +319,8 @@ export default function LiveTracking({
           context: null,
         };
         if (source === "file") run.current.source_sha256 = await hashBlob(file);
+        if (source === "file")
+          run.current.acquisition_metadata = recordingMetadata.current;
         if (token !== generation.current) return;
       }
       const { cv } = await loadOpenCV();
@@ -490,7 +510,7 @@ export default function LiveTracking({
       }
     }
   }
-  async function exportBundle() {
+  async function exportBundle(toLibrary = false) {
     const r = run.current;
     if (!r || exporting) return;
     setExporting(true);
@@ -504,18 +524,24 @@ export default function LiveTracking({
           original_png: await dataURL(frame.blob),
         });
       const { tracker, ...metadata } = r;
-      download(
-        JSON.stringify({
-          ...metadata,
-          frames,
-          format: "peer-experimental-tracking-v1",
-          limits: LIMIT,
-          limitations:
-            "Tentative contour detections and IDs, not validated cell segmentation. Original sampled decoded frames included. Full continuous video is retained separately. No accuracy estimate.",
-        }),
-        `peer-tracking-${r.id}.json`,
-        "application/json",
-      );
+      const json = JSON.stringify({
+        ...metadata,
+        frames,
+        format: "peer-experimental-tracking-v1",
+        limits: LIMIT,
+        limitations:
+          "Tentative contour detections and IDs, not validated cell segmentation. Original sampled decoded frames included. Full continuous video is retained separately. No accuracy estimate.",
+      });
+      if (toLibrary === true) {
+        await saveLibraryAsset({
+          id: r.id,
+          kind: "tracking",
+          name: "Tracking · " + r.started_at,
+          blob: new Blob([json], { type: "application/json" }),
+          metadata: { engine: r.opencv_version, observations: r.rows.length },
+        });
+        setSavedRun("Saved to Library");
+      } else download(json, `peer-tracking-${r.id}.json`, "application/json");
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -608,6 +634,7 @@ export default function LiveTracking({
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 setFileReady(false);
+                recordingMetadata.current = null;
                 setError("");
                 if (f && f.size > 256 * 1024 * 1024) {
                   setFile(null);
@@ -820,6 +847,13 @@ export default function LiveTracking({
                 ? "Preparing frames…"
                 : "Export provenance + original frames"}
             </button>
+            <button
+              disabled={!summary.samples || busy || exporting}
+              onClick={() => exportBundle(true)}
+            >
+              Save tracking run to Library
+            </button>
+            {savedRun && <p role="status">{savedRun}</p>}
           </div>,
           slots.exports,
         )}{" "}

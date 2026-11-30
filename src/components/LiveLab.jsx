@@ -1,4 +1,10 @@
-import React, { useState, useRef, useMemo, useCallback } from "react";
+import React, {
+  useState,
+  useRef,
+  useMemo,
+  useCallback,
+  useEffect,
+} from "react";
 import LiveTracking from "./LiveTracking.jsx";
 import LiveSegmentation from "./LiveSegmentation.jsx";
 import CellSegmentation from "./CellSegmentation.jsx";
@@ -8,19 +14,38 @@ import { useLiveLab, useObjectURL } from "../hooks/useLiveLab.js";
 import { captureSource, mediaExtension } from "../live-media.js";
 import { download } from "../browser-io.js";
 import { LIMITS } from "../session-limits.js";
-import { supportsLocalEngine } from "../runtime-mode.js";
+import { saveLibraryAsset } from "../specimen-library.js";
+
 import ImageAdjustments from "./ImageAdjustments.jsx";
 import { DEFAULT_RECIPE, displayFilter } from "../display-recipe.js";
 const stamp = (value) => value.replace(/[:.]/g, "-");
-export default function LiveLab({ active, onTransfer, transferring }) {
+export default function LiveLab({
+  active,
+  onTransfer,
+  transferring,
+  libraryRecording,
+  onRecordingLoaded,
+}) {
   const [recipe, setRecipe] = useState(DEFAULT_RECIPE);
   const [comparison, setComparison] = useState("processed");
   const lab = useLiveLab(active),
     stillURL = useObjectURL(lab.still?.blob),
     clipURL = useObjectURL(lab.clip?.blob);
+  const libraryAssets = useRef(new WeakMap());
+  const currentMedia = useRef({});
+  currentMedia.current = { capture: lab.still, recording: lab.clip };
+  const [captureStatus, setCaptureStatus] = useState("");
+  const [recordingStatus, setRecordingStatus] = useState("");
+  const [saveAttempt, setSaveAttempt] = useState(0);
   const [mode, setMode] = useState("observation"),
     [segmentSource, setSegmentSource] = useState("live"),
     [trackingSource, setTrackingSource] = useState("live");
+  useEffect(() => {
+    if (!active || !libraryRecording) return;
+    setMode("tracking");
+    setSideOpen(true);
+    setSideTab("controls");
+  }, [active, libraryRecording]);
   const [sideOpen, setSideOpen] = useState(() => window.innerWidth >= 1000),
     [sideTab, setSideTab] = useState("controls"),
     [drawerOpen, setDrawerOpen] = useState(true),
@@ -72,6 +97,41 @@ export default function LiveLab({ active, onTransfer, transferring }) {
   const clipName = lab.clip
     ? `peer-recording-${stamp(lab.clip.metadata.started_at)}.${mediaExtension(lab.clip.mimeType)}`
     : "";
+  useEffect(() => {
+    for (const [item, kind, name, setMessage] of [
+      [lab.still, "capture", frameName, setCaptureStatus],
+      [lab.clip, "recording", clipName, setRecordingStatus],
+    ]) {
+      if (!item) {
+        setMessage("");
+        continue;
+      }
+      let entry = libraryAssets.current.get(item);
+      if (entry?.state === "saving" || entry?.state === "saved") continue;
+      entry = { id: entry?.id || crypto.randomUUID(), state: "saving" };
+      libraryAssets.current.set(item, entry);
+      setMessage("Saving to Library…");
+      saveLibraryAsset({
+        id: entry.id,
+        kind,
+        name,
+        blob: item.blob,
+        metadata: item.metadata,
+      }).then(
+        () => {
+          entry.state = "saved";
+          if (currentMedia.current[kind] === item) setMessage("Saved to Library");
+        },
+        (error) => {
+          entry.state = "failed";
+          if (currentMedia.current[kind] === item) setMessage(
+            "Library save failed. Use Export to keep a copy or retry. " +
+              error.message,
+          );
+        },
+      );
+    }
+  }, [lab.still, lab.clip, frameName, clipName, saveAttempt]);
   async function transfer() {
     if (!lab.still || transferring) return;
     setTransferError("");
@@ -255,7 +315,13 @@ export default function LiveLab({ active, onTransfer, transferring }) {
                 key={key}
                 id={`live-mode-${key}`}
                 aria-pressed={mode === key}
-                onClick={() => setMode(key)}
+                onClick={() => {
+                  setMode(key);
+                  if (key !== "observation") {
+                    setSideTab("controls");
+                    setSideOpen(true);
+                  }
+                }}
               >
                 {label}
               </button>
@@ -382,24 +448,20 @@ export default function LiveLab({ active, onTransfer, transferring }) {
                 />
                 <h2>Observation</h2>
                 <p>
-                  Original camera feed. Capture an image for manual measurements
-                  or select Segment / Track.
+                  Use Segment to outline and follow regions, or Track for
+                  contour-based motion.
                 </p>
                 <button
                   id="start-live-segmentation"
                   className="primary"
-                  disabled={
-                    !connected ||
-                    !lab.ready ||
-                    !supportsLocalEngine(window.location)
-                  }
+                  disabled={!connected || !lab.ready}
                   onClick={() => {
                     setMode("segmentation");
                     setSegmentSource("live");
                     setSegCommand((n) => n + 1);
                   }}
                 >
-                  Start Live Segmentation
+                  Start Segment & Track
                 </button>
                 <Link className="button" to="/workspace">
                   Manual measurement workspace
@@ -451,6 +513,8 @@ export default function LiveLab({ active, onTransfer, transferring }) {
                 diagnostics={lab.diagnostics}
                 onLockChange={setTrackingLocked}
                 slots={trackSlots}
+                libraryRecording={libraryRecording}
+                onRecordingLoaded={onRecordingLoaded}
                 onInspect={() => {
                   setSideOpen(true);
                   setSideTab("inspector");
@@ -588,6 +652,21 @@ export default function LiveLab({ active, onTransfer, transferring }) {
           <div ref={slotRefs.analysis} hidden={drawerTab !== "analysis"} />
           <div hidden={drawerTab !== "captures"}>
             <section className="panel live-captures">
+              <Link className="button" to="/specimens">
+                Open Library
+              </Link>
+              {captureStatus && <p role="status">Still: {captureStatus}</p>}
+              {recordingStatus && (
+                <p role="status">Recording: {recordingStatus}</p>
+              )}
+              {(captureStatus.startsWith("Library save failed") ||
+                recordingStatus.startsWith("Library save failed")) && (
+                <button
+                  onClick={() => setSaveAttempt((attempt) => attempt + 1)}
+                >
+                  Retry Library save
+                </button>
+              )}
               <h2>Acquisition tray</h2>
               <p className="fine">
                 Latest still and latest clip stay in this tab’s memory. Download
@@ -865,21 +944,20 @@ export default function LiveLab({ active, onTransfer, transferring }) {
         onClose={() => setDialog(null)}
       >
         <p>
-          Experimental candidates require independent review. Observation is an
-          unchanged camera preview; Segment proposes masks; Track associates
-          thresholded objects. Neither mode identifies biological types or
-          establishes validated motility.
+          Segment outlines candidate regions and links them across samples.
+          Track follows thresholded contours. Both require independent review
+          before drawing biological conclusions.
         </p>
         <p>
-          Live watershed needs this local frontend and the Python engine from
-          the same checkout. Use Start-Peer.ps1 or run local_engine/server.py.
-          Public hosting does not connect to this API. No images are sent to a
-          cloud service.
+          Peer Web analyzes images with OpenCV.js on this device.
+          Peer Local uses the Python watershed engine. The engines use
+          different methods and their results may differ.
         </p>
         <p>
           Leaving Live Lab or hiding the tab stops the camera and finishes
-          recording. Originals and exports stay local. Download before resetting
-          or closing.
+          recording. Captures and finished recordings save to Library on this
+          browser. Pause and save an analysis to keep its measurements and
+          sampled originals. Download exports for portable backups.
         </p>
         <a href="./docs/LIVE_SEGMENTATION.md" target="_blank" rel="noreferrer">
           Processing methods and study guide

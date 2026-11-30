@@ -7,6 +7,9 @@ import {
   AgeStamp,
 } from "./LabUI.jsx";
 import React, { useEffect, useRef, useState } from "react";
+import { BROWSER_ENGINE, segmentBrowser } from "../browser-segmentation.js";
+import { loadOpenCV } from "../tracking-opencv.js";
+import { saveLibraryAsset } from "../specimen-library.js";
 import { supportsLocalEngine } from "../runtime-mode.js";
 import { download, readDataURL } from "../browser-io.js";
 import { trackingCalibration } from "../tracking.js";
@@ -71,6 +74,7 @@ export default function LiveSegmentation({
     [ids, setIds] = useState(false),
     [fill, setFill] = useState(false),
     [boundaries, setBoundaries] = useState(true);
+  const [savedRun, setSavedRun] = useState("");
   const [status, setStatus] = useState("idle"),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("Start a camera, then start segmentation.");
@@ -251,7 +255,7 @@ export default function LiveSegmentation({
           clearPixels();
           current.current = null;
           view.current = "analyzed";
-          run.current.associator.breakContinuity();
+          if (local) run.current.associator.breakContinuity();
           run.current.events.push({
             at: new Date().toISOString(),
             reason:
@@ -290,7 +294,7 @@ export default function LiveSegmentation({
     r.rows.push(...rows);
   }
   async function start() {
-    if (!local || !active || !connected || !ready || running.current) return;
+    if (!active || !connected || !ready || running.current) return;
     setError("");
     try {
       if (!run.current) {
@@ -325,6 +329,7 @@ export default function LiveSegmentation({
           throw Error("ROI must be left,top,right,bottom between 0 and 1");
         run.current = {
           format: "peer-live-instances-v1",
+          engine: local ? LIVE_ENGINE : BROWSER_ENGINE,
           id: crypto.randomUUID(),
           created_at: new Date().toISOString(),
           preset,
@@ -350,11 +355,18 @@ export default function LiveSegmentation({
       running.current = true;
       setStatus("running");
       onLockChange(true);
+      const token = ++generation.current;
+      if (!local) {
+        setNotice("Preparing browser segmentation…");
+        await loadOpenCV();
+        if (token !== generation.current || !running.current) return;
+      }
       setNotice(
         "Sampling locally; the interval adapts to measured processing time.",
       );
-      sample(++generation.current);
+      sample(token);
     } catch (e) {
+      if (running.current) pause("Segmentation paused. Try Resume after the engine is ready.");
       setError(e.message);
     }
   }
@@ -395,18 +407,34 @@ export default function LiveSegmentation({
         () => controller.abort(),
         Math.min(30000, Math.max(12000, (r.ewma || 2500) * 4 + 2000)),
       );
-      const response = await fetch("http://127.0.0.1:4174/segment", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          image,
-          parameters: r.parameters,
-          live: true,
-          diagnostics: diagnostics.current,
-        }),
-        signal: controller.signal,
-      });
-      const value = await response.json();
+      let response, value;
+      if (local) {
+        response = await fetch("http://127.0.0.1:4174/segment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            image,
+            parameters: r.parameters,
+            live: true,
+            diagnostics: diagnostics.current,
+          }),
+          signal: controller.signal,
+        });
+        value = await response.json();
+      } else {
+        try {
+          value = await segmentBrowser(c, processingBlob, r.parameters, {
+            diagnostics: diagnostics.current,
+            signal: controller.signal,
+          });
+          response = { ok: true };
+        } catch (error) {
+          if (!error.message.includes("No usable intensity variation"))
+            throw error;
+          value = { error: error.message };
+          response = { ok: false, status: 400 };
+        }
+      }
       if (token !== generation.current) return;
       const latency = performance.now() - started;
       r.ewma = r.ewma ? 0.7 * r.ewma + 0.3 * latency : latency;
@@ -446,10 +474,7 @@ export default function LiveSegmentation({
         }
         throw Error(value.error || "Local engine request failed");
       }
-      if (
-        value.engine !== LIVE_ENGINE ||
-        value.output_profile !== "live-compact"
-      )
+      if (value.engine !== r.engine || value.output_profile !== "live-compact")
         throw Error("Restart the local Python engine from this checkout.");
       if (
         value.width !== c.width ||
@@ -458,6 +483,8 @@ export default function LiveSegmentation({
         v.videoHeight !== oh
       )
         throw Error("Camera/image grid changed. Reset segmentation.");
+      base = await createImageBitmap(processingBlob);
+      if (token !== generation.current) return;
       const labels = decodeMask(value),
         change = frameDifference(f, fingerprint(v)),
         valid = overlayIsCurrent(
@@ -473,9 +500,14 @@ export default function LiveSegmentation({
       r.accepted++;
       r.latencies.push(latency);
       if (valid) r.live_aligned++;
-      else {
-        r.discarded++;
+      else r.discarded++;
+      const sceneChanged =
+        latest.current &&
+        frameDifference(latest.current.fingerprint, f) > r.motion;
+      const uncertainFrame = local ? !valid : Boolean(sceneChanged);
+      if (uncertainFrame) {
         r.associator.breakContinuity();
+        r.events.push({ at: sampled_at, reason: "Field change broke tentative identity continuity" });
       }
       let rows = r.associator.update(value.cells, {
         sx,
@@ -483,12 +515,12 @@ export default function LiveSegmentation({
         time,
         calibration: r.calibration,
       });
-      if (!valid)
+      if (uncertainFrame)
         rows = rows.map((row) => ({
           ...row,
           uncertain: true,
           warning:
-            "Synchronized analyzed sample; current temporal correspondence not established",
+            "Field changed between usable samples; temporal correspondence not established",
           displacement_px: null,
           displacement_um: null,
           estimated_velocity_px_s: null,
@@ -535,11 +567,6 @@ export default function LiveSegmentation({
         },
         rows,
       );
-      base = await createImageBitmap(processingBlob);
-      if (token !== generation.current) {
-        base.close();
-        return;
-      }
       latest.current?.base.close();
       latest.current = {
         started,
@@ -582,7 +609,7 @@ export default function LiveSegmentation({
       setError(
         e.name === "AbortError"
           ? "Engine deadline exceeded. Wait for its current job, then Resume."
-          : e instanceof TypeError
+          : local && e instanceof TypeError
             ? "Local engine unavailable. Start Peer Local, then Resume."
             : e.message,
       );
@@ -593,6 +620,7 @@ export default function LiveSegmentation({
   }
   function reset() {
     pause("Reset; no retained candidates.");
+    setSavedRun("");
     latest.current?.base.close();
     latest.current = null;
     current.current = null;
@@ -616,6 +644,35 @@ export default function LiveSegmentation({
   const locked = !!run.current,
     visible = slots.visible ?? active,
     cell = result?.cells.find((c) => c.id === selected);
+  function runJSON(r) {
+    const { associator, ...data } = r;
+    return JSON.stringify({
+      ...data,
+      scientifically_validated: false,
+      timing_basis: "Browser monotonic readout, not exposure time",
+    });
+  }
+  async function saveRun() {
+    const r = run.current;
+    if (!r?.frames.length) return;
+    setSavedRun("Saving…");
+    try {
+      await saveLibraryAsset({
+        id: r.id,
+        kind: "live-segmentation",
+        name: "Live segment & track · " + r.created_at,
+        blob: new Blob([runJSON(r)], { type: "application/json" }),
+        metadata: {
+          engine: r.engine,
+          samples: r.frames.length,
+          observations: r.rows.length,
+        },
+      });
+      if (run.current === r) setSavedRun("Saved to Library");
+    } catch (error) {
+      if (run.current === r) setSavedRun(error.message);
+    }
+  }
   const exports = (
     <div hidden={!visible}>
       <button
@@ -634,15 +691,10 @@ export default function LiveSegmentation({
         id="live-seg-json"
         disabled={!run.current?.frames.length || status === "running"}
         onClick={() => {
-          const { associator, ...v } = run.current;
+          const r = run.current;
           download(
-            JSON.stringify({
-              ...v,
-              engine: LIVE_ENGINE,
-              scientifically_validated: false,
-              timing_basis: "Browser monotonic readout, not exposure time",
-            }),
-            `peer-live-instances-${v.id}.json`,
+            runJSON(r),
+            `peer-live-instances-${r.id}.json`,
             "application/json",
           );
         }}
@@ -668,12 +720,11 @@ export default function LiveSegmentation({
   return (
     <section className="live-instance-panel" aria-labelledby="live-seg-heading">
       <h2 id="live-seg-heading">Live segmentation</h2>
-      {!local && (
-        <p id="live-seg-local-required" className="callout">
-          Peer Local is required. Public hosting does not connect to Python on
-          your computer.
-        </p>
-      )}
+      <p className="fine" id="live-seg-engine">
+        {local
+          ? "Peer Local watershed"
+          : "Browser masks · tentative region tracking"}
+      </p>
       <div className="lab-essential">
         <label>
           Specimen starting preset
@@ -698,12 +749,10 @@ export default function LiveSegmentation({
           <button
             id="live-seg-start"
             className="primary"
-            disabled={
-              !local || !active || !connected || !ready || status === "running"
-            }
+            disabled={!active || !connected || !ready || status === "running"}
             onClick={start}
           >
-            {status === "paused" ? "Resume" : "Start Live Segmentation"}
+            {status === "paused" ? "Resume" : "Start Segment & Track"}
           </button>
           <button
             id="live-seg-pause"
@@ -715,16 +764,51 @@ export default function LiveSegmentation({
           <button id="live-seg-reset" onClick={reset}>
             Reset
           </button>
+          <button
+            disabled={
+              !run.current?.frames.length ||
+              status === "running" ||
+              savedRun === "Saving…"
+            }
+            onClick={saveRun}
+          >
+            Save run to Library
+          </button>
         </div>
-        <label className="lab-check">
-          <input
-            id="live-seg-boundaries"
-            type="checkbox"
-            checked={boundaries}
-            onChange={(e) => setBoundaries(e.target.checked)}
-          />
-          Boundaries
-        </label>
+        {savedRun && <p role="status">{savedRun}</p>}
+        <div
+          className="lab-mask-options"
+          role="group"
+          aria-label="Candidate overlays"
+        >
+          <label className="lab-check">
+            <input
+              id="live-seg-boundaries"
+              type="checkbox"
+              checked={boundaries}
+              onChange={(e) => setBoundaries(e.target.checked)}
+            />
+            Boundaries
+          </label>
+          <label className="lab-check">
+            <input
+              id="live-seg-ids"
+              type="checkbox"
+              checked={ids}
+              onChange={(e) => setIds(e.target.checked)}
+            />
+            Instance labels
+          </label>
+          <label className="lab-check">
+            <input
+              id="live-seg-fill"
+              type="checkbox"
+              checked={fill}
+              onChange={(e) => setFill(e.target.checked)}
+            />
+            Filled masks
+          </label>
+        </div>
         <label>
           Boundary opacity
           <input
@@ -736,24 +820,6 @@ export default function LiveSegmentation({
             value={opacity}
             onChange={(e) => setOpacity(Number(e.target.value))}
           />
-        </label>
-        <label className="lab-check">
-          <input
-            id="live-seg-ids"
-            type="checkbox"
-            checked={ids}
-            onChange={(e) => setIds(e.target.checked)}
-          />
-          Instance labels
-        </label>
-        <label className="lab-check">
-          <input
-            id="live-seg-fill"
-            type="checkbox"
-            checked={fill}
-            onChange={(e) => setFill(e.target.checked)}
-          />
-          Filled masks
         </label>
         <button id="live-seg-advanced" onClick={() => setAdvanced(true)}>
           Advanced Settings

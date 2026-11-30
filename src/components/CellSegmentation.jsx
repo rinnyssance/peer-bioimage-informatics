@@ -4,6 +4,8 @@ import {
   CandidateAnalysis,
   RegionInspector,
 } from "./LabUI.jsx";
+import { BROWSER_ENGINE, segmentBrowser } from "../browser-segmentation.js";
+import { saveLibraryAsset } from "../specimen-library.js";
 import { imageBytes } from "../session.js";
 import { fittedPoint } from "../live-segmentation.js";
 import React, { useEffect, useRef, useState } from "react";
@@ -100,6 +102,7 @@ export default function CellSegmentation({
     [health, setHealth] = useState("Not checked"),
     [status, setStatus] = useState("idle"),
     [error, setError] = useState("");
+  const [libraryStatus, setLibraryStatus] = useState("");
   const [scale, setScale] = useState(""),
     [reference, setReference] = useState("");
   const canvas = useRef(null),
@@ -148,6 +151,7 @@ export default function CellSegmentation({
     abort.current?.abort();
     setError("");
     setResult(null);
+    setLibraryStatus("");
     labels.current = null;
     saved.current = null;
     setSelected(0);
@@ -174,7 +178,7 @@ export default function CellSegmentation({
     }
   }
   async function run() {
-    if (!local || !source || status === "processing") return;
+    if (!source || status === "processing") return;
     const token = ++generation.current;
     abort.current?.abort();
     abort.current = new AbortController();
@@ -200,7 +204,7 @@ export default function CellSegmentation({
       input.height = image.naturalHeight;
       input.getContext("2d").drawImage(image, 0, 0);
       const imagePNG = input.toDataURL("image/png");
-      input.width = 0;
+
       let calibration = null;
       if (workspaceImage) {
         calibration = workspaceCalibration ?? null;
@@ -217,20 +221,31 @@ export default function CellSegmentation({
           basis: "User supplied isotropic scale for this original frame",
         };
       }
-      const response = await fetch(API + "/segment", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: imagePNG, parameters }),
-        signal: abort.current.signal,
-      });
-      const value = await response.json();
-      if (!response.ok)
-        throw Error(value.error || "Segmentation request failed");
+      let value;
+      if (local) {
+        const response = await fetch(API + "/segment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: imagePNG, parameters }),
+          signal: abort.current.signal,
+        });
+        value = await response.json();
+        if (!response.ok)
+          throw Error(value.error || "Segmentation request failed");
+        if (value.engine !== LIVE_ENGINE) {
+          throw Error(
+            "Engine version mismatch. Restart the Python service using this checkout.",
+          );
+        }
+      } else {
+        const blob = new Blob([imageBytes(imagePNG)], { type: "image/png" });
+        value = await segmentBrowser(input, blob, parameters, {
+          diagnostics: true,
+          signal: abort.current.signal,
+        });
+      }
+      input.width = 0;
       if (token !== generation.current) return;
-      if (value.engine !== LIVE_ENGINE)
-        throw Error(
-          "Engine version mismatch. Restart the Python service using this checkout.",
-        );
       labels.current = decodeLabels(value);
       const sha256 = await hash(source.blob);
       if (token !== generation.current) return;
@@ -375,52 +390,6 @@ export default function CellSegmentation({
   }
   const cell = result?.cells.find((c) => c.id === selected),
     busy = status === "processing";
-  if (!local)
-    return (
-      <section
-        className="panel cell-segmentation"
-        aria-labelledby={idPrefix + "seg-heading"}
-      >
-        <h2 id={idPrefix + "seg-heading"}>Still-frame cell segmentation</h2>
-        <p id={idPrefix + "seg-local-required"} className="callout">
-          <strong>Peer Local installation required.</strong> Watershed runs in a
-          local Python process. Peer Web does not connect to Python on your
-          computer. Camera capture, manual measurements and experimental OpenCV
-          tracking remain available in Peer Web.
-        </p>
-        <ol>
-          <li>
-            Install Git, Node.js and Python 3.12, then clone the Peer
-            repository.
-          </li>
-          <li>
-            In the project folder run <code>.\Start-Peer.ps1 -Install</code> in
-            PowerShell.
-          </li>
-          <li>
-            Use the local application at <code>http://127.0.0.1:4173</code>;
-            keep its startup terminal open.
-          </li>
-        </ol>
-        <p>
-          <a
-            id={idPrefix + "seg-install-guide"}
-            href={assetPath("docs/WINDOWS.md")}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Windows installation and startup guide
-          </a>
-        </p>
-        <button id={idPrefix + "seg-run"} disabled>
-          Segmentation requires Peer Local
-        </button>
-        <p className="fine">
-          Instance proposals are experimental and require independent manual
-          validation. No model or Python service runs on this hosted page.
-        </p>
-      </section>
-    );
   return (
     <section
       className="panel cell-segmentation"
@@ -440,6 +409,11 @@ export default function CellSegmentation({
         )}
       <div className="section-heading">
         <h2 id={idPrefix + "seg-heading"}>Still-frame cell segmentation</h2>
+        {!local && (
+          <p className="fine" id={idPrefix + "seg-browser-engine"}>
+            OpenCV.js processes images in this browser.
+          </p>
+        )}
         <span id={idPrefix + "seg-status"} className="badge" role="status">
           {status.toUpperCase()}
         </span>
@@ -487,7 +461,7 @@ export default function CellSegmentation({
           ? source.name
           : "No segmentation source selected. Capture a frame or open an image."}{" "}
       </p>
-      <div className="button-row">
+      <div className="button-row" hidden={!local}>
         <button id={idPrefix + "seg-health"} onClick={check}>
           Check local engine
         </button>
@@ -612,6 +586,33 @@ export default function CellSegmentation({
           <div hidden={slots.visible === false}>
             {" "}
             <button
+              disabled={!result || busy || libraryStatus === "Saving…"}
+              onClick={async () => {
+                const bundle = saved.current;
+                setLibraryStatus("Saving…");
+                try {
+                  await saveLibraryAsset({
+                    id: bundle.run_id,
+                    kind: "still-segmentation",
+                    name: "Segmentation · " + bundle.source.name,
+                    blob: new Blob([JSON.stringify(bundle)], {
+                      type: "application/json",
+                    }),
+                    metadata: {
+                      engine: bundle.result.engine,
+                      observations: bundle.result.count,
+                    },
+                  });
+                  setLibraryStatus("Saved to Library");
+                } catch (error) {
+                  setLibraryStatus(error.message);
+                }
+              }}
+            >
+              Save run to Library
+            </button>
+            {libraryStatus && <p role="status">{libraryStatus}</p>}
+            <button
               id={idPrefix + "seg-export"}
               disabled={!result || busy}
               onClick={() =>
@@ -637,7 +638,9 @@ export default function CellSegmentation({
               onClick={() => {
                 const a = document.createElement("a");
                 a.href = result.label_mask_png;
-                a.download = "peer-instance-labels-16bit.png";
+                a.download = local
+                  ? "peer-instance-labels-16bit.png"
+                  : "peer-instance-labels-rgb.png";
                 a.click();
               }}
             >
@@ -759,12 +762,15 @@ export default function CellSegmentation({
         </>
       )}
       <p className="fine">
-        Only an explicit segmentation request sends this still to the Python
-        process at 127.0.0.1:4174 on your computer. The server saves no images
-        and contacts no external service. Full originals, capture metadata,
-        parameters and optional scale are retained in the JSON download.
-        Existing measurement sessions and tracking exports remain separate.
-        Current form edits do not change the preserved result until rerun.
+        {local
+          ? "This still is analyzed by the Python process on your computer."
+          : "This still is analyzed on your device with " +
+            BROWSER_ENGINE +
+            "."}{" "}
+        Full originals, capture metadata, parameters and optional scale are
+        retained in the JSON download. Existing measurement sessions and
+        tracking exports remain separate. Current form edits do not change the
+        preserved result until rerun.
       </p>
       {workspaceImage && result && (
         <details>

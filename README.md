@@ -4,7 +4,7 @@
 
 **v0.2.0 — Experimental Research Preview (prerelease).** Peer is an open-source bioimage informatics workbench by Erin J Moore, developed with AI assistance for scientific education, independent research and computational biology experimentation. **Biological segmentation and tracking have not been scientifically validated.** This is not a clinical instrument.
 
-> Development branch `codex/live-instance-segmentation`: Live Lab now shares one viewport across Observe / Segment / Track, with dialogs, a results drawer and automatic local watershed sampling. See [installation, operation, methods and exercises](docs/LIVE_SEGMENTATION.md). These changes are separate from the published v0.2.0 tag and hosted website. Biological results remain unvalidated.
+> **Live Lab:** choose **Segment → Live sampling → Start Segment & Track** to outline candidate regions and follow them across browser camera samples. Pause and select **Save run to Library**. Captured stills and finished recordings are saved automatically in this browser. See [operation and methods](docs/LIVE_SEGMENTATION.md).
 
 ## Peer Web and Peer Local
 
@@ -17,10 +17,11 @@
 | OpenCV.js contrast/threshold contours and experimental centroid tracking | Yes, CPU in browser | Yes |
 | Scikit-image watershed still-frame instance proposals | Requires local installation | Yes, optional local Python API |
 | NumPy, SciPy, Pandas and Pillow scripts | Available as source; need Python locally | Yes |
-| Automatic sampled watershed (development branch) | Requires local installation | Experimental; see development guide |
+| Automatic sampled instance segmentation and tentative tracking | OpenCV.js on device | Scikit-image through the loopback API |
+| Local Library for captured stills, recordings and analysis runs | Browser storage | Browser storage |
 | Learned AI segmentation and validated organism tracking | Future research | Future research |
 
-Peer Web is the static hosted application. Peer Local is the same browser application served on an approved localhost origin, with an additional loopback-only Python process. Public pages explain local installation and do not probe or send images to a localhost API. The API host/origin rules are unchanged; public hosting is not an API origin.
+Peer Web is the static hosted application. Peer Local is the same browser application served on an approved localhost origin, with an additional loopback-only Python process. Public pages use the browser engine and do not probe or send images to a localhost API. The API host/origin rules are unchanged; public hosting is not an API origin.
 
 Open [Peer Web](https://rinnyssance.github.io/peer-bioimage-informatics/). For a reproducible local installation, use the [v0.2.0 experimental prerelease](https://github.com/rinnyssance/peer-bioimage-informatics/releases/tag/v0.2.0) and its tagged source.
 
@@ -77,7 +78,7 @@ No learned segmentation weights or ML models are installed. Continuous live segm
 
 ## Data handling and reproducibility
 
-Peer Web performs acquisition, measurement and experimental tracking in the browser. No microscopy images are sent to an external service by application code. **Peer Local segmentation sends a selected still only to127.0.0.1:4174 after an explicit request**; that API saves no uploads and makes no external inference request. All actual lab media and sessions should be kept outside this repository.
+Peer Web performs acquisition, measurement, experimental segmentation and tracking in the browser. No microscopy images are sent to an external service by application code. **Peer Local segmentation sends a selected still only to127.0.0.1:4174 after an explicit request**; that API saves no uploads and makes no external inference request. All actual lab media and sessions should be kept outside this repository.
 
 Downloads are the durable backup. Same-tab sessionStorage checkpoints omit image pixels, are size-limited and can fail or disappear. New image uploads are bounded to20MB/40MP; measurement sessions use an explicit96MB UTF-8 budget with independent limits. Tracking retains at most120 samples/64MiB original PNGs with bounded rows/contours. Still segmentation is limited to4MP/4096 pixels per side and uses browser-decoded8-bit RGB. Parameters, time basis, image hashes and optional calibration are exported. Hashes detect changes relative to metadata; they do not authenticate authorship or biological truth.
 

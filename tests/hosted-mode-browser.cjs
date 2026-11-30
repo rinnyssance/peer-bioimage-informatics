@@ -65,18 +65,6 @@ const fs = require("node:fs/promises"),
           "Peer Web · v0.2.0",
         ),
       );
-      assert.equal(await page.locator("#seg-run").isDisabled(), true);
-      assert.equal(await page.locator("#seg-health").count(), 0);
-      assert.ok(
-        (await page.locator("#seg-local-required").innerText()).includes(
-          "Peer Local installation required",
-        ),
-      );
-      assert.ok(
-        (
-          await page.locator("#seg-install-guide").getAttribute("href")
-        ).endsWith("docs/WINDOWS.md"),
-      );
       assert.equal(await page.locator("#live-start").isEnabled(), true);
       assert.equal(await page.locator("#live-mode-tracking").isEnabled(), true);
       await page.locator("#live-mode-segmentation").click();
@@ -90,12 +78,28 @@ const fs = require("node:fs/promises"),
           false,
         );
       }
-      if (mount === "/")
-        await page.locator(".cell-segmentation").screenshot({
-          path: path.join(output, "peer-web-local-required.png"),
-        });
+      await page.locator("#seg-browser-engine").waitFor();
+      assert.equal(await page.locator("#seg-health").isVisible(), false);
+      await page.locator("#seg-example").click();
+      await page.locator("#seg-run").click();
+      await page.waitForFunction(
+        () => document.querySelector("#seg-status")?.textContent === "COMPLETE",
+      );
+      assert.ok(parseInt(await page.locator("#seg-count").innerText(), 10) > 0);
+      await page.locator(".lab-export-menu summary").click();
+      await page
+        .getByRole("button", { name: "Save run to Library", exact: true })
+        .click();
+      await page.getByText("Saved to Library", { exact: true }).waitFor();
+      await page.locator('[data-view="specimens"]').click();
+      await page.reload();
+      await page.getByRole("button", { name: "Open analysis" }).click();
+      await page
+        .getByRole("dialog", { name: "Saved analysis" })
+        .getByRole("img", { name: "Original analyzed image" })
+        .waitFor();
       result.passed.push(
-        `${mount}: public mode explains installation, Python controls gated, browser controls retained, zero localhost API probes`,
+        `${mount}: browser watershed processes credited microscopy, saves and reopens a Library run, and makes zero localhost API requests`,
       );
       await context.close();
     }
