@@ -153,10 +153,13 @@
 }
 .lab-viewport > video,
 .lab-viewport > canvas {
+  position: absolute;
+  inset: 0;
   height: 100%;
   width: 100%;
   max-height: none;
   object-fit: contain;
+  object-position: center;
 }
 .lab-viewport-port {
   position: absolute;
@@ -727,6 +730,28 @@
   max-width: 100%;
   max-height: 44dvh;
   margin-bottom: 8px;
+}
+
+.library-image-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 62dvh;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.workspace-seg-stage > .seg-image-stage,
+.workspace-seg-stage canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.workspace-seg-exports > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 0;
 }
 
 .library-cards h2 {

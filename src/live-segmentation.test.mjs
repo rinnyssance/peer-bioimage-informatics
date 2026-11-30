@@ -135,3 +135,16 @@ test("dense segmentation candidates are retained beyond the motion tracker's def
   assert.equal(rows.length, 650);
   assert.equal(new Set(rows.map((r) => r.object_id)).size, 650);
 });
+
+test("rounded processing dimensions map into the original image display rectangle", () => {
+  const rect = { left: 10, top: 20, width: 1000, height: 600 };
+  assert.equal(fittedPoint(rect, 319, 239, 109.9, 60, 640, 480), null);
+  assert.deepEqual(fittedPoint(rect, 319, 239, 110, 20, 640, 480), {
+    x: 0,
+    y: 0,
+  });
+  assert.deepEqual(fittedPoint(rect, 319, 239, 909.9, 619.9, 640, 480), {
+    x: 318,
+    y: 238,
+  });
+});

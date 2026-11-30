@@ -20,7 +20,6 @@ import SpecimenArchive from "./components/SpecimenArchive.jsx";
 import LiveLab from "./components/LiveLab.jsx";
 import CellSegmentation from "./components/CellSegmentation.jsx";
 import SpecimenLibrary from "./components/SpecimenLibrary.jsx";
-import { LabDialog } from "./components/LabUI.jsx";
 import ImageAdjustments from "./components/ImageAdjustments.jsx";
 import IntensityHistogram from "./components/IntensityHistogram.jsx";
 import { DEFAULT_RECIPE, displayFilter } from "./display-recipe.js";
@@ -37,6 +36,10 @@ export default function App() {
   const [libraryRecording, setLibraryRecording] = useState(null);
   const [savingSpecimen, setSavingSpecimen] = useState(false);
   const [segmentOpen, setSegmentOpen] = useState(false);
+  const [segmentImage, setSegmentImage] = useState(null);
+  const [segmentViewport, setSegmentViewport] = useState(null);
+  const [segmentResults, setSegmentResults] = useState(null);
+  const [segmentExport, setSegmentExport] = useState(null);
   const [comparison, setComparison] = useState("processed");
   const [resultsHeight, setResultsHeight] = useState(185);
   useEffect(() => {
@@ -52,11 +55,15 @@ export default function App() {
     [viewRequest, setViewRequest] = useState(0);
   const selected =
     model.rows.find((row) => row.measurement_id === selectedId) || null;
+  const segmentMounted =
+    Boolean(model.image) && segmentImage === model.imageLoadId;
+  const segmentVisible = segmentMounted && segmentOpen;
   useEffect(() => {
     setSelectedId(null);
     setInspectorTab("measure");
     setCanvasTool("measure");
     setComparison("processed");
+    setSegmentOpen(false);
   }, [model.imageLoadId]);
   const chooseImage = () => imageFile.current.click(),
     chooseSession = () => sessionFile.current.click();
@@ -70,11 +77,13 @@ export default function App() {
     setInspectorTab("record");
   };
   const showSelected = () => {
+    setSegmentOpen(false);
     navigate("/workspace");
     setInspectorTab("record");
     setViewRequest((current) => current + 1);
   };
   const measure = () => {
+    setSegmentOpen(false);
     setCanvasTool("measure");
     setInspectorTab("measure");
     requestAnimationFrame(() =>
@@ -193,7 +202,8 @@ export default function App() {
           <div className="workspace-grid">
             <SpecimenCanvas
               model={model}
-              active={active === "workspace"}
+              active={active === "workspace" && !segmentVisible}
+              hidden={segmentVisible}
               onPoint={point}
               onUndo={wb.undoPoint}
               onClear={newLine}
@@ -207,16 +217,65 @@ export default function App() {
               }
               split={comparison === "split"}
             />
+            <div className="canvas-column" hidden={!segmentVisible}>
+              <section className="panel stage-panel">
+                <div className="stage-top">
+                  <strong>Segmentation viewport</strong>
+                  <button onClick={measure}>Return to measurements</button>
+                </div>
+                <div
+                  className="image-stage workspace-seg-stage"
+                  ref={setSegmentViewport}
+                />
+              </section>
+            </div>
             <WorkflowRail
               wb={wb}
               onUpload={chooseImage}
               onMeasure={measure}
               onRecords={() => navigate("/observations")}
-              onSegment={() => setSegmentOpen(true)}
+              onSegment={() => {
+                setSegmentImage(model.imageLoadId);
+                setSegmentOpen(true);
+              }}
             />
             <aside
               className="inspector"
+              aria-label="Segmentation controls"
+              hidden={!segmentVisible}
+            >
+              {segmentMounted && (
+                <CellSegmentation
+                  key={model.imageLoadId}
+                  active={active === "workspace" && segmentVisible}
+                  workspaceImage={model.image}
+                  workspaceCalibration={
+                    model.scale == null
+                      ? null
+                      : {
+                          um_per_px: model.scale,
+                          reference:
+                            model.reference?.source ||
+                            model.reference?.method ||
+                            "Imported session scale",
+                          calibration_id: model.calibrationId,
+                          provenance: model.reference,
+                        }
+                  }
+                  slots={{
+                    visible: segmentVisible,
+                    viewport: segmentViewport,
+                    measurements: segmentResults,
+                    exports: segmentExport,
+                  }}
+                  idPrefix="workspace-"
+                />
+              )}
+            </aside>
+            <aside
+              className="inspector"
               aria-label="Measurements and selected observations"
+              hidden={segmentVisible}
             >
               {model.bitmap && (
                 <ImageAdjustments
@@ -283,7 +342,11 @@ export default function App() {
             </aside>
           </div>
           <details className="workspace-results" open>
-            <summary>Measurements · {model.rows.length}</summary>
+            <summary>
+              {segmentVisible
+                ? "Segmentation results"
+                : `Measurements · ${model.rows.length}`}
+            </summary>
             <label className="workspace-drawer-size">
               Drawer height
               <input
@@ -296,14 +359,20 @@ export default function App() {
                 }
               />
             </label>
-            <ObservationTable
-              model={model}
-              onRemove={wb.removeObservation}
-              onExport={wb.exportObservations}
-              onSaveSession={wb.saveSession}
-              onInspect={inspect}
-              selectedId={selected?.measurement_id}
-            />
+            <div hidden={!segmentVisible}>
+              <div ref={setSegmentExport} className="workspace-seg-exports" />
+              <div ref={setSegmentResults} />
+            </div>
+            <div hidden={segmentVisible}>
+              <ObservationTable
+                model={model}
+                onRemove={wb.removeObservation}
+                onExport={wb.exportObservations}
+                onSaveSession={wb.saveSession}
+                onInspect={inspect}
+                selectedId={selected?.measurement_id}
+              />
+            </div>
           </details>
         </section>
         <ObservationRecords
@@ -345,33 +414,6 @@ export default function App() {
             libraryRecording={libraryRecording}
             onRecordingLoaded={() => setLibraryRecording(null)}
           />
-        )}
-        {segmentOpen && model.image && (
-          <LabDialog
-            title="Segment active specimen"
-            open
-            onClose={() => setSegmentOpen(false)}
-          >
-            <CellSegmentation
-              key={model.image.encoded_sha256}
-              active
-              workspaceImage={model.image}
-              workspaceCalibration={
-                model.scale == null
-                  ? null
-                  : {
-                      um_per_px: model.scale,
-                      reference:
-                        model.reference?.source ||
-                        model.reference?.method ||
-                        "Imported session scale",
-                      calibration_id: model.calibrationId,
-                      provenance: model.reference,
-                    }
-              }
-              idPrefix="workspace-"
-            />
-          </LabDialog>
         )}
         <Sources active={active === "sources"} />
       </ResearchLayout>

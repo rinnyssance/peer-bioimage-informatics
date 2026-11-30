@@ -173,6 +173,13 @@ const { spawn, execFileSync } = require("node:child_process");
     }));
     console.log("Replay: starting real watershed sampling");
     await page.locator("#live-mode-segmentation").click();
+    if (browserEngine) {
+      await page.locator("#live-seg-advanced").click();
+      await page.locator("#live-seg-width").fill("319");
+      await page
+        .getByRole("button", { name: "Close Advanced segmentation settings" })
+        .click();
+    }
     assert.equal(await page.locator("#live-seg-ids").isChecked(), false);
     await page.locator("#live-seg-start").click();
     await page.waitForFunction(
@@ -247,7 +254,17 @@ const { spawn, execFileSync } = require("node:child_process");
       await save("#live-seg-json", "actual-live-instances.json"),
     );
     await page.locator(".lab-export-menu").evaluate((el) => (el.open = false));
-    const last = bundle.frames.filter((f) => !f.result.failed).at(-1).result;
+    const sample = bundle.frames.filter((f) => !f.result.failed).at(-1);
+    const last = sample.result;
+    const { original_width: width, original_height: height } = sample;
+    if (browserEngine) assert.ok(last.width < width && last.height < height);
+    const display = await page
+      .locator("#live-seg-overlay")
+      .evaluate((element) => ({
+        width: element.width,
+        height: element.height,
+      }));
+    assert.deepEqual(display, { width, height });
     let offset = 0,
       chosen;
     for (const [id, length] of last.labels_rle) {
@@ -259,14 +276,18 @@ const { spawn, execFileSync } = require("node:child_process");
     }
     assert.ok(chosen);
     const box = await page.locator("#live-seg-overlay").boundingBox();
-    const fit = Math.min(box.width / last.width, box.height / last.height);
+    const videoBox = await page.locator("#live-video").boundingBox();
+    assert.deepEqual(box, videoBox);
+    const fit = Math.min(box.width / width, box.height / height);
     await page.mouse.click(
       box.x +
-        (box.width - last.width * fit) / 2 +
-        ((chosen.index % last.width) + 0.5) * fit,
+        (box.width - width * fit) / 2 +
+        ((chosen.index % last.width) + 0.5) * (width / last.width) * fit,
       box.y +
-        (box.height - last.height * fit) / 2 +
-        (Math.floor(chosen.index / last.width) + 0.5) * fit,
+        (box.height - height * fit) / 2 +
+        (Math.floor(chosen.index / last.width) + 0.5) *
+          (height / last.height) *
+          fit,
     );
     assert.match(
       await page.locator(".lab-region h3:visible").innerText(),
@@ -302,7 +323,13 @@ const { spawn, execFileSync } = require("node:child_process");
       ),
     );
     assert.ok(new Set(bundle.frames.map((f) => f.original_sha256)).size >= 3);
-    assert.ok(bundle.rows.some((r) => r.area_px2 > 0 && r.perimeter_px > 0));
+    assert.ok(bundle.rows.some((r) => r.area_px2 > 0));
+    assert.ok(last.cells.some((candidate) => candidate.perimeter_px > 0));
+    if (Math.abs(width / last.width - height / last.height) < 1e-6) {
+      assert.ok(bundle.rows.some((r) => r.perimeter_px > 0));
+    } else {
+      assert.ok(bundle.rows.every((r) => r.perimeter_px == null));
+    }
     assert.ok(bundle.rows.every((r) => r.estimated_velocity_um_s == null));
     assert.match(csv, /circularity/);
     assert.match(csv, /estimated_velocity_um_s/);
@@ -361,9 +388,8 @@ const { spawn, execFileSync } = require("node:child_process");
         .getByText("Recording: Saved to Library", { exact: true })
         .waitFor();
       await page.locator('[data-view="specimens"]').click();
-      assert.equal(
-        await page.evaluate(() => window.__sourceTrack.readyState),
-        "ended",
+      await page.waitForFunction(
+        () => window.__sourceTrack.readyState === "ended",
       );
       await page.reload();
       await page
@@ -382,15 +408,57 @@ const { spawn, execFileSync } = require("node:child_process");
         .getByRole("img", { name: "Original analyzed image" })
         .waitFor();
       await page.getByRole("button", { name: "Close Saved analysis" }).click();
+      const capture = page.locator(".library-cards article").filter({
+        has: page.getByRole("button", { name: "Preview image", exact: true }),
+      });
+      const preview = page.getByRole("dialog", { name: "Image preview" });
+      async function previewHash() {
+        await capture
+          .getByRole("button", { name: "Preview image", exact: true })
+          .click();
+        await preview.getByText(/640 × 480 px/).waitFor();
+        const digest = await preview
+          .locator("img")
+          .evaluate(async (element) =>
+            Array.from(
+              new Uint8Array(
+                await crypto.subtle.digest(
+                  "SHA-256",
+                  await (await fetch(element.src)).arrayBuffer(),
+                ),
+              ),
+            ),
+          );
+        await preview
+          .getByRole("button", { name: "Close Image preview" })
+          .click();
+        return digest;
+      }
+      const originalHash = await previewHash();
+      await capture
+        .getByRole("button", { name: "Rename", exact: true })
+        .click();
+      const rename = page.getByRole("dialog", { name: "Rename Library entry" });
+      await rename
+        .getByLabel("Name", { exact: true })
+        .fill("Renamed microscope capture");
+      await rename
+        .getByRole("button", { name: "Save name", exact: true })
+        .click();
+      await rename.waitFor({ state: "hidden" });
+      await page.reload();
+      await capture
+        .getByRole("heading", { name: "Renamed microscope capture" })
+        .waitFor();
+      assert.deepEqual(await previewHash(), originalHash);
       await page
         .getByRole("button", { name: "Open specimen", exact: true })
         .click();
       await page.waitForURL("**/#/workspace");
     } else {
       await page.locator('[data-view="observations"]').click();
-      assert.equal(
-        await page.evaluate(() => window.__sourceTrack.readyState),
-        "ended",
+      await page.waitForFunction(
+        () => window.__sourceTrack.readyState === "ended",
       );
     }
     assert.deepEqual(errors, []);

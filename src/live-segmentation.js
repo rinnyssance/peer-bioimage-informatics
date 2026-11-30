@@ -1,12 +1,26 @@
 import { CentroidTracker, DEFAULT_TRACKING } from "./tracking.js";
 export const LIVE_ENGINE = "peer-watershed-live-2026-11-29.2";
-export function fittedPoint(rect, width, height, x, y) {
-  const scale = Math.min(rect.width / width, rect.height / height);
+export function fittedPoint(
+  rect,
+  width,
+  height,
+  x,
+  y,
+  displayWidth = width,
+  displayHeight = height,
+) {
+  const scale = Math.min(
+    rect.width / displayWidth,
+    rect.height / displayHeight,
+  );
+  const fittedWidth = displayWidth * scale;
+  const fittedHeight = displayHeight * scale;
   const px = Math.floor(
-      (x - rect.left - (rect.width - width * scale) / 2) / scale,
+      ((x - rect.left - (rect.width - fittedWidth) / 2) / fittedWidth) * width,
     ),
     py = Math.floor(
-      (y - rect.top - (rect.height - height * scale) / 2) / scale,
+      ((y - rect.top - (rect.height - fittedHeight) / 2) / fittedHeight) *
+        height,
     );
   return px >= 0 && py >= 0 && px < width && py < height
     ? { x: px, y: py }

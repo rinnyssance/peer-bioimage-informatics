@@ -92,6 +92,30 @@ async function run() {
     await page.reload();
     await page.getByRole("searchbox").fill("round-trip");
     const card = page.locator(".library-cards article");
+    await card
+      .getByRole("heading", { name: "ExampleHuman — preserved session" })
+      .waitFor();
+    assert.equal(await card.count(), 1);
+    await card
+      .getByRole("button", { name: "Preview image", exact: true })
+      .click();
+    const preview = page.getByRole("dialog", { name: "Image preview" });
+    await preview.getByText(/512 × 512 px/).waitFor();
+    assert.match(new URL(page.url()).hash, /specimens/);
+    await preview.getByRole("button", { name: "Close Image preview" }).click();
+    await card.getByRole("button", { name: "Rename", exact: true }).click();
+    const rename = page.getByRole("dialog", { name: "Rename Library entry" });
+    await rename
+      .getByLabel("Name", { exact: true })
+      .fill("Renamed DAPI reference");
+    await rename
+      .getByRole("button", { name: "Save name", exact: true })
+      .click();
+    await rename.waitFor({ state: "hidden" });
+    await page.reload();
+    await card
+      .getByRole("heading", { name: "Renamed DAPI reference" })
+      .waitFor();
     assert.equal(await card.count(), 1);
     await page.screenshot({ path: path.join(output, "library-ivory.png") });
     const openStart = performance.now();
@@ -134,6 +158,9 @@ async function run() {
       path: path.join(output, "workspace-darkroom.png"),
     });
     await page.getByRole("button", { name: "Segment active image" }).click();
+    assert.equal(await page.locator("dialog[open]").count(), 0);
+    assert.equal(await page.locator("#image-canvas").isVisible(), false);
+    await page.locator(".workspace-seg-stage #workspace-seg-canvas").waitFor();
     await page.locator("#workspace-seg-run").click();
     await page.waitForFunction(
       () =>
@@ -158,6 +185,18 @@ async function run() {
     assert.ok((await scatter.locator("circle").count()) > 0);
     await scatter.locator("circle").last().click();
     await page.locator("#workspace-seg-cell-details").waitFor();
+    await page.getByRole("button", { name: "Return to measurements" }).click();
+    assert.equal(await page.locator("#image-canvas").isVisible(), true);
+    assert.equal(
+      await page.locator("#workspace-seg-canvas").isVisible(),
+      false,
+    );
+    assert.equal(
+      await page.locator("#observation-rows [data-remove]").count(),
+      original.rows.length,
+    );
+    await page.getByRole("button", { name: "Segment active image" }).click();
+    await page.locator("#workspace-seg-count").waitFor();
     await page.screenshot({
       path: path.join(output, "workspace-segmentation-darkroom.png"),
     });

@@ -123,6 +123,7 @@ export function MeasurementToolbar({
 }
 
 export default function SpecimenCanvas({
+  hidden,
   model,
   active,
   onPoint,
@@ -248,7 +249,7 @@ export default function SpecimenCanvas({
     }
   }
   return (
-    <div className="canvas-column">
+    <div className="canvas-column" hidden={hidden}>
       <section
         className="stage-panel"
         aria-label="Image measurement workspace"

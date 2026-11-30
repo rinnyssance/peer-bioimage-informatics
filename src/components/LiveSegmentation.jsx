@@ -116,14 +116,17 @@ export default function LiveSegmentation({
     const s = latest.current,
       c = target;
     if (!c || !s || (!enabled.current && !forceBase)) return;
-    c.width = s.result.width;
-    c.height = s.result.height;
+    // Fit the camera and overlay using the original aspect ratio. The
+    // processing dimensions may have been rounded independently.
+    if (c.width !== s.base.width) c.width = s.base.width;
+    if (c.height !== s.base.height) c.height = s.base.height;
     const x = c.getContext("2d");
+    x.clearRect(0, 0, c.width, c.height);
     const synchronized = forceBase || view.current === "analyzed";
     if (synchronized) x.drawImage(s.base, 0, 0);
-    const image = x.createImageData(c.width, c.height),
+    const image = x.createImageData(s.result.width, s.result.height),
       a = s.labels,
-      w = c.width;
+      w = s.result.width;
     for (let i = 0; i < a.length; i++) {
       if (!a[i]) continue;
       const edge =
@@ -154,10 +157,11 @@ export default function LiveSegmentation({
         );
     }
     const layer = document.createElement("canvas");
-    layer.width = c.width;
-    layer.height = c.height;
+    layer.width = s.result.width;
+    layer.height = s.result.height;
     layer.getContext("2d").putImageData(image, 0, 0);
-    x.drawImage(layer, 0, 0);
+    x.imageSmoothingEnabled = false;
+    x.drawImage(layer, 0, 0, c.width, c.height);
     layer.width = 0;
     if (options.current.ids) {
       x.font = "12px monospace";
@@ -166,8 +170,8 @@ export default function LiveSegmentation({
         const text = String(row.object_id) + (row.uncertain ? "?" : "");
         x.strokeStyle = "#10252c";
         x.fillStyle = "#fff5df";
-        x.strokeText(text, row.x_px / s.sx, row.y_px / s.sy);
-        x.fillText(text, row.x_px / s.sx, row.y_px / s.sy);
+        x.strokeText(text, row.x_px, row.y_px);
+        x.fillText(text, row.x_px, row.y_px);
       }
     }
   }
@@ -231,6 +235,8 @@ export default function LiveSegmentation({
         s.result.height,
         e.clientX,
         e.clientY,
+        s.base.width,
+        s.base.height,
       );
       if (q) select(s.labels[q.y * s.result.width + q.x]);
     };
@@ -366,7 +372,8 @@ export default function LiveSegmentation({
       );
       sample(token);
     } catch (e) {
-      if (running.current) pause("Segmentation paused. Try Resume after the engine is ready.");
+      if (running.current)
+        pause("Segmentation paused. Try Resume after the engine is ready.");
       setError(e.message);
     }
   }
@@ -483,7 +490,7 @@ export default function LiveSegmentation({
         v.videoHeight !== oh
       )
         throw Error("Camera/image grid changed. Reset segmentation.");
-      base = await createImageBitmap(processingBlob);
+      base = await createImageBitmap(sourceBlob);
       if (token !== generation.current) return;
       const labels = decodeMask(value),
         change = frameDifference(f, fingerprint(v)),
@@ -507,7 +514,10 @@ export default function LiveSegmentation({
       const uncertainFrame = local ? !valid : Boolean(sceneChanged);
       if (uncertainFrame) {
         r.associator.breakContinuity();
-        r.events.push({ at: sampled_at, reason: "Field change broke tentative identity continuity" });
+        r.events.push({
+          at: sampled_at,
+          reason: "Field change broke tentative identity continuity",
+        });
       }
       let rows = r.associator.update(value.cells, {
         sx,
@@ -574,8 +584,6 @@ export default function LiveSegmentation({
         result: value,
         labels,
         rows,
-        sx,
-        sy,
         base,
         sampled_at,
       };
@@ -941,6 +949,12 @@ export default function LiveSegmentation({
             </label>
             {result && (
               <>
+                <p>
+                  Source frame {latest.current?.base.width} ×{" "}
+                  {latest.current?.base.height} px. Mask computed at{" "}
+                  {result.width} × {result.height} px and aligned to the full
+                  source.
+                </p>
                 <p>
                   {result.warnings.join(" ")} · {result.foreground_components}{" "}
                   components · {result.seeds} seeds · engine{" "}

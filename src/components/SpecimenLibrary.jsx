@@ -5,11 +5,41 @@ import {
   getSpecimen,
   listSpecimens,
   removeSpecimen,
+  renameSpecimen,
   saveSpecimen,
 } from "../specimen-library.js";
 import { LabDialog, CandidateAnalysis, CandidateTable } from "./LabUI.jsx";
 import { useObjectURL } from "../hooks/useLiveLab.js";
 import { instanceCSV } from "../live-segmentation.js";
+import { imageBytes } from "../session.js";
+
+function ImagePreview({ item, blob, onClose }) {
+  const url = useObjectURL(blob);
+  const [dimensions, setDimensions] = useState(null);
+  const [error, setError] = useState(false);
+  return (
+    <LabDialog title="Image preview" open onClose={onClose}>
+      <p>
+        {item.name}
+        {dimensions && ` · ${dimensions}`}
+      </p>
+      {url && (
+        <img
+          className="library-image-preview"
+          src={url}
+          alt={item.name}
+          onLoad={({ currentTarget }) =>
+            setDimensions(
+              `${currentTarget.naturalWidth} × ${currentTarget.naturalHeight} px`,
+            )
+          }
+          onError={() => setError(true)}
+        />
+      )}
+      {error && <p role="alert">The browser could not read the saved image.</p>}
+    </LabDialog>
+  );
+}
 
 function SavedAsset({ asset, onClose, onUseRecording }) {
   const { item, blob, run } = asset;
@@ -138,6 +168,8 @@ export default function SpecimenLibrary({
   const [busy, setBusy] = useState(false);
   const [opened, setOpened] = useState(null);
   const [asset, setAsset] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [renaming, setRenaming] = useState(null);
   const [replaceSaved, setReplaceSaved] = useState(false);
   const form = useRef(null);
   const image = wb.model.image;
@@ -247,8 +279,60 @@ export default function SpecimenLibrary({
       .text()
       .then((data) => setAsset({ item, blob, run: JSON.parse(data) }));
   }
+  async function previewItem(item, blob) {
+    if (item.kind === "capture") {
+      setPreview({ item, blob });
+      return;
+    }
+    const { image } = JSON.parse(await blob.text());
+    const type = image.src.startsWith("data:image/png;")
+      ? "image/png"
+      : "image/jpeg";
+    setPreview({ item, blob: new Blob([imageBytes(image.src)], { type }) });
+  }
+  function rename(event) {
+    event.preventDefault();
+    const name = new FormData(event.currentTarget).get("name");
+    return perform(async () => {
+      const updated = await renameSpecimen(renaming.id, name);
+      if (opened?.id === updated.id) setOpened(updated);
+      setItems(await listSpecimens());
+      setRenaming(null);
+    });
+  }
   return (
     <>
+      {preview && (
+        <ImagePreview
+          item={preview.item}
+          blob={preview.blob}
+          onClose={() => setPreview(null)}
+        />
+      )}
+      {renaming && (
+        <LabDialog
+          title="Rename Library entry"
+          open
+          onClose={() => setRenaming(null)}
+        >
+          <form onSubmit={rename}>
+            <label>
+              Name
+              <input
+                name="name"
+                required
+                maxLength={120}
+                defaultValue={renaming.name}
+                autoFocus
+              />
+            </label>
+            {error && <p role="alert">{error}</p>}
+            <button className="primary" disabled={busy}>
+              Save name
+            </button>
+          </form>
+        </LabDialog>
+      )}
       {asset && (
         <SavedAsset
           key={asset.item.id}
@@ -353,6 +437,25 @@ export default function SpecimenLibrary({
               {item.tags.length > 0 && <p>{item.tags.join(", ")}</p>}
               {item.notes && <p>{item.notes}</p>}
               <div className="button-row">
+                {(!item.kind || item.kind === "capture") && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      useSaved(item, (blob) => previewItem(item, blob))
+                    }
+                  >
+                    Preview image
+                  </button>
+                )}
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setError("");
+                    setRenaming(item);
+                  }}
+                >
+                  Rename
+                </button>
                 <button
                   disabled={busy}
                   onClick={() =>
@@ -373,7 +476,7 @@ export default function SpecimenLibrary({
                       download(
                         session,
                         item.kind === "capture" || item.kind === "recording"
-                          ? item.name
+                          ? item.filename || item.name
                           : item.kind
                             ? `peer-${item.kind}-${item.id}.json`
                             : "peer-session-v2.json",

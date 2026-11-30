@@ -114,3 +114,47 @@ export function removeSpecimen(id) {
     tx.objectStore("sessions").delete(id);
   });
 }
+
+export function renameSpecimen(id, title) {
+  const name = title.trim();
+  if (!name || name.length > 120)
+    throw new Error("Enter a name from 1 to 120 characters.");
+  return transaction("readwrite", (tx, done, fail) => {
+    const catalog = tx.objectStore(STORE);
+    const request = catalog.getAll();
+    request.onsuccess = () => {
+      const item = request.result.find((entry) => entry.id === id);
+      if (!item) {
+        fail(new Error("This Library entry is no longer available."));
+        return;
+      }
+      const { bytes, ...summary } = item;
+      const renamed = {
+        ...summary,
+        ...(item.kind === "capture" || item.kind === "recording"
+          ? { filename: item.filename || item.name }
+          : {}),
+        name,
+        updatedAt: new Date().toISOString(),
+      };
+      const encoder = new TextEncoder();
+      const delta =
+        encoder.encode(JSON.stringify(renamed)).length -
+        encoder.encode(JSON.stringify(summary)).length;
+      if (
+        request.result.reduce((sum, entry) => sum + entry.bytes, delta) >
+        LIBRARY_LIMIT
+      ) {
+        fail(
+          new Error(
+            "The Library is full. Free space before renaming this entry.",
+          ),
+        );
+        return;
+      }
+      const updated = { ...renamed, bytes: bytes + delta };
+      catalog.put(updated);
+      done(updated);
+    };
+  });
+}
