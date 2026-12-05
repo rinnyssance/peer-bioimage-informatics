@@ -716,13 +716,83 @@
 .library-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  align-items: start;
   gap: 12px;
 }
 
-.library-cards img {
-  max-width: 100%;
+.library-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 6px;
+}
+
+.library-card .library-image-tile {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  padding: 0;
+  overflow: hidden;
+  background: var(--stage);
+  color: #f2ebdd;
+}
+
+.library-image-tile img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   object-fit: contain;
-  object-position: left;
+}
+
+.library-card-actions {
+  display: grid;
+  justify-items: start;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+
+.library-card-actions .library-open,
+.library-more-actions button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--copper);
+}
+
+.library-card-actions .library-open:hover,
+.library-more-actions button:hover,
+.library-more summary:hover {
+  background: var(--copper-light);
+}
+
+.library-more {
+  display: contents;
+}
+.library-more summary {
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  list-style: none;
+  min-width: 40px;
+  min-height: 36px;
+  border-radius: 4px;
+  font-size: 23px;
+  cursor: pointer;
+}
+.library-more summary::-webkit-details-marker {
+  display: none;
+}
+.library-more-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.library-more:not([open]) .library-more-actions {
+  display: none;
 }
 
 .library-asset-preview {
@@ -756,10 +826,13 @@
 
 .library-cards h2 {
   font-size: 20px;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .library-cards p {
   overflow-wrap: anywhere;
+  margin: 0;
 }
 
 .image-adjustments {

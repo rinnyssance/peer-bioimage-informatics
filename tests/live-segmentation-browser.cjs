@@ -412,6 +412,9 @@ const { spawn, execFileSync } = require("node:child_process");
         has: page.getByRole("button", { name: "Preview image", exact: true }),
       });
       const preview = page.getByRole("dialog", { name: "Image preview" });
+      const thumbnail = capture.locator(".library-image-tile img");
+      await thumbnail.evaluate((img) => img.decode());
+      assert.equal(await thumbnail.evaluate((img) => img.naturalHeight), 240);
       async function previewHash() {
         await capture
           .getByRole("button", { name: "Preview image", exact: true })
@@ -435,6 +438,7 @@ const { spawn, execFileSync } = require("node:child_process");
         return digest;
       }
       const originalHash = await previewHash();
+      await capture.locator(".library-more summary").click();
       await capture
         .getByRole("button", { name: "Rename", exact: true })
         .click();

@@ -144,15 +144,63 @@ function SavedAsset({ asset, onClose, onUseRecording }) {
 
 function thumbnail(bitmap) {
   const canvas = document.createElement("canvas");
-  const ratio = Math.min(
-    160 / bitmap.naturalWidth,
-    112 / bitmap.naturalHeight,
-    1,
-  );
-  canvas.width = Math.max(1, Math.round(bitmap.naturalWidth * ratio));
-  canvas.height = Math.max(1, Math.round(bitmap.naturalHeight * ratio));
+  const width = bitmap.naturalWidth ?? bitmap.width;
+  const height = bitmap.naturalHeight ?? bitmap.height;
+  const ratio = Math.min(360 / width, 240 / height, 1);
+  canvas.width = Math.max(1, Math.round(width * ratio));
+  canvas.height = Math.max(1, Math.round(height * ratio));
   canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL("image/png");
+}
+
+function LibraryImageTile({ item, active, disabled, onPreview }) {
+  const tile = useRef(null);
+  const [captureThumbnail, setCaptureThumbnail] = useState(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const source = item.thumbnail || captureThumbnail;
+  useEffect(() => {
+    if (!active || source || unavailable || item.kind !== "capture") return;
+    let cancelled = false;
+    const observer = new IntersectionObserver(
+      async ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        try {
+          const blob = await getSpecimen(item.id);
+          if (cancelled) return;
+          const bitmap = await createImageBitmap(blob);
+          try {
+            if (!cancelled) setCaptureThumbnail(thumbnail(bitmap));
+          } finally {
+            bitmap.close();
+          }
+        } catch {
+          if (!cancelled) setUnavailable(true);
+        }
+      },
+      { rootMargin: "100px" },
+    );
+    observer.observe(tile.current);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [active, source, unavailable, item.id, item.kind]);
+  return (
+    <button
+      ref={tile}
+      className="library-image-tile"
+      aria-label="Preview image"
+      disabled={disabled}
+      onClick={onPreview}
+    >
+      {source ? (
+        <img src={source} alt={`Thumbnail of ${item.name}`} loading="lazy" />
+      ) : (
+        <span>{unavailable ? "Open image preview" : "Preview image"}</span>
+      )}
+    </button>
+  );
 }
 
 export default function SpecimenLibrary({
@@ -425,40 +473,31 @@ export default function SpecimenLibrary({
         {active && error && <p role="alert">{error}</p>}
         <div className="library-cards">
           {matches.map((item) => (
-            <article key={item.id} className="panel">
-              {item.thumbnail && (
-                <img src={item.thumbnail} alt="" width="160" height="112" />
+            <article key={item.id} className="panel library-card">
+              {(!item.kind || item.kind === "capture") && (
+                <LibraryImageTile
+                  item={item}
+                  active={active}
+                  disabled={busy}
+                  onPreview={() =>
+                    useSaved(item, (blob) => previewItem(item, blob))
+                  }
+                />
               )}
               <h2>{item.name}</h2>
-              <p>
-                {item.collection || "Unfiled"} ·{" "}
+              <p className="fine">
+                {item.collection && `${item.collection} · `}
                 {item.kind
                   ? item.kind.replaceAll("-", " ")
                   : `${item.measurements} observations`}
               </p>
-              {item.tags.length > 0 && <p>{item.tags.join(", ")}</p>}
+              {!item.kind && item.tags.length > 0 && (
+                <p>{item.tags.join(", ")}</p>
+              )}
               {item.notes && <p>{item.notes}</p>}
-              <div className="button-row">
-                {(!item.kind || item.kind === "capture") && (
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      useSaved(item, (blob) => previewItem(item, blob))
-                    }
-                  >
-                    Preview image
-                  </button>
-                )}
+              <div className="library-card-actions">
                 <button
-                  disabled={busy}
-                  onClick={() => {
-                    setError("");
-                    setRenaming(item);
-                  }}
-                >
-                  Rename
-                </button>
-                <button
+                  className="library-open"
                   disabled={busy}
                   onClick={() =>
                     useSaved(item, (session) => openItem(item, session))
@@ -473,42 +512,66 @@ export default function SpecimenLibrary({
                         ? "Open analysis"
                         : "Open specimen"}
                 </button>
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    useSaved(item, (session) =>
-                      download(
-                        session,
-                        item.kind === "capture" || item.kind === "recording"
-                          ? item.filename || item.name
-                          : item.kind
-                            ? `peer-${item.kind}-${item.id}.json`
-                            : "peer-session-v2.json",
-                        session.type,
-                      ),
-                    )
-                  }
-                >
-                  {item.kind ? "Download" : "Export session"}
-                </button>
-                <button
-                  disabled={busy}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Remove this saved specimen from the Library?",
-                      )
-                    ) {
-                      perform(async () => {
-                        await removeSpecimen(item.id);
-                        if (opened?.id === item.id) setOpened(null);
-                        setItems(await listSpecimens());
-                      });
-                    }
-                  }}
-                >
-                  Remove
-                </button>
+                <details className="library-more" name="library-actions">
+                  <summary aria-label={`More actions for ${item.name}`}>
+                    <span aria-hidden="true">⋯</span>
+                  </summary>
+                  <div
+                    className="library-more-actions"
+                    onClick={(event) => {
+                      if (!event.target.closest("button")) return;
+                      const details = event.currentTarget.parentElement;
+                      details.open = false;
+                      details.querySelector("summary").focus();
+                    }}
+                  >
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        setError("");
+                        setRenaming(item);
+                      }}
+                    >
+                      Rename
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        useSaved(item, (session) =>
+                          download(
+                            session,
+                            item.kind === "capture" || item.kind === "recording"
+                              ? item.filename || item.name
+                              : item.kind
+                                ? `peer-${item.kind}-${item.id}.json`
+                                : "peer-session-v2.json",
+                            session.type,
+                          ),
+                        )
+                      }
+                    >
+                      {item.kind ? "Download" : "Export session"}
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Remove this saved specimen from the Library?",
+                          )
+                        ) {
+                          perform(async () => {
+                            await removeSpecimen(item.id);
+                            if (opened?.id === item.id) setOpened(null);
+                            setItems(await listSpecimens());
+                          });
+                        }
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </details>
               </div>
             </article>
           ))}

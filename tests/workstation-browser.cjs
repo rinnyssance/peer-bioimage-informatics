@@ -96,6 +96,15 @@ async function run() {
       .getByRole("heading", { name: "ExampleHuman — preserved session" })
       .waitFor();
     assert.equal(await card.count(), 1);
+    const tile = card.getByRole("button", {
+      name: "Preview image",
+      exact: true,
+    });
+    await tile.locator("img").evaluate((img) => img.decode());
+    assert.equal(
+      await card.getByRole("button", { name: "Rename", exact: true }).count(),
+      0,
+    );
     await card
       .getByRole("button", { name: "Preview image", exact: true })
       .click();
@@ -103,6 +112,9 @@ async function run() {
     await preview.getByText(/512 × 512 px/).waitFor();
     assert.match(new URL(page.url()).hash, /specimens/);
     await preview.getByRole("button", { name: "Close Image preview" }).click();
+    await card
+      .getByLabel("More actions for ExampleHuman — preserved session")
+      .press("Enter");
     await card.getByRole("button", { name: "Rename", exact: true }).click();
     const rename = page.getByRole("dialog", { name: "Rename Library entry" });
     await rename
