@@ -117,6 +117,23 @@ test("source candidates fail closed for extra files even beside approved files",
     /Unapproved/,
   );
 });
+test("manifest accepts only the three reviewed families as generated fonts", () => {
+  const manifest = (asset) => ({
+    "index.html": {
+      isEntry: true,
+      file: "assets/app-abcdef01.js",
+      assets: [asset],
+    },
+  });
+  for (const name of ["inter", "newsreader", "spline-sans-mono"]) {
+    const font = `assets/${name}-abcdef01.ttf`;
+    assert.ok(generatedFiles(manifest(font)).has(font));
+  }
+  assert.throws(
+    () => generatedFiles(manifest("assets/unreviewed-abcdef01.ttf")),
+    /Unapproved/,
+  );
+});
 test("bundler input boundary rejects unlisted and external project imports", () => {
   const stage = path.resolve("stage"),
     deps = path.resolve("node_modules");

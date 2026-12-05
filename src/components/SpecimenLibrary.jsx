@@ -161,6 +161,7 @@ export default function SpecimenLibrary({
   onClose,
   wb,
   onUseRecording,
+  onOpenSketch,
 }) {
   const [items, setItems] = useState([]);
   const [query, setQuery] = useState("");
@@ -265,6 +266,7 @@ export default function SpecimenLibrary({
       return wb.importSession(blob).then((reopened) => {
         if (reopened) setOpened(item);
       });
+    if (item.kind === "sketch") return onOpenSketch(blob);
     if (item.kind === "capture") {
       return wb.openImage(
         new File([blob], item.name, { type: blob.type }),
@@ -462,12 +464,14 @@ export default function SpecimenLibrary({
                     useSaved(item, (session) => openItem(item, session))
                   }
                 >
-                  {item.kind === "recording"
-                    ? "Play recording"
-                    : item.kind?.endsWith("segmentation") ||
-                        item.kind === "tracking"
-                      ? "Open analysis"
-                      : "Open specimen"}
+                  {item.kind === "sketch"
+                    ? "Open sketch"
+                    : item.kind === "recording"
+                      ? "Play recording"
+                      : item.kind?.endsWith("segmentation") ||
+                          item.kind === "tracking"
+                        ? "Open analysis"
+                        : "Open specimen"}
                 </button>
                 <button
                   disabled={busy}

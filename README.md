@@ -6,6 +6,8 @@
 
 > **Live Lab:** choose **Segment → Live sampling → Start Segment & Track** to outline candidate regions and follow them across browser camera samples. Pause and select **Save run to Library**. Captured stills and finished recordings are saved automatically in this browser. See [operation and methods](docs/LIVE_SEGMENTATION.md).
 
+> **Sunday pilot development:** Creative Lab adds independent display presets. Sketchbook Studio also docks in Workspace, Analysis and Live Lab. Read the [pilot walkthrough and font credits](docs/PILOT.md).
+
 ## Peer Web and Peer Local
 
 | Capability | Peer Web | Peer Local |

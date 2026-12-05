@@ -27,10 +27,18 @@ import { download, readDataURL } from "./browser-io.js";
 import { sha256 } from "./session.js";
 import { RELEASE_VERSION } from "./runtime-mode.js";
 import { Tabs } from "./components/InterfaceElements.jsx";
+import Sketchbook from "./components/Sketchbook.jsx";
+import {
+  CreativeLab,
+  PilotFeedback,
+  SpecimenReference,
+  useCreativeDisplay,
+} from "./components/CreativePilot.jsx";
+import { readSketch, useSketch } from "./sketch.js";
 
 export default function App() {
   const navigate = useNavigate(),
-    { pathname } = useLocation();
+    { pathname, state: locationState } = useLocation();
   const active = pathname.slice(1) || "workspace";
   const [liveVisited, setLiveVisited] = useState(false);
   const [libraryRecording, setLibraryRecording] = useState(null);
@@ -42,11 +50,37 @@ export default function App() {
   const [segmentExport, setSegmentExport] = useState(null);
   const [comparison, setComparison] = useState("processed");
   const [resultsHeight, setResultsHeight] = useState(185);
+  const [workspaceSketch, setWorkspaceSketch] = useState(false);
+  const [analysisSketch, setAnalysisSketch] = useState(false);
+  const [savedSketch, setSavedSketch] = useState(null);
+  const sketch = useSketch();
+  const creative = useCreativeDisplay();
   useEffect(() => {
     if (active === "live") setLiveVisited(true);
   }, [active]);
-  const wb = usePeerWorkbench(() => navigate("/workspace")),
+  const wb = usePeerWorkbench(() =>
+      navigate(
+        active === "creative" ||
+          (active === "specimens" && locationState?.returnTo === "creative")
+          ? "/creative"
+          : "/workspace",
+      ),
+    ),
     { model } = wb;
+  const specimenReference = model.image
+    ? {
+        kind: "specimen",
+        name: model.image.name,
+        sha256: model.image.encoded_sha256,
+      }
+    : null;
+  const sketchReference = savedSketch
+    ? savedSketch.reference
+    : specimenReference;
+  const sketchImage =
+    savedSketch && sketchReference?.sha256 !== specimenReference?.sha256
+      ? null
+      : model.image;
   const imageFile = useRef(null),
     sessionFile = useRef(null);
   const [selectedId, setSelectedId] = useState(null),
@@ -158,6 +192,10 @@ export default function App() {
           "specimens",
           "protocol",
           "sources",
+          "creative",
+          "sketchbook",
+          "export",
+          "feedback",
         ].includes(active)) && <Navigate to="/workspace" replace />}
       <ResearchLayout
         model={model}
@@ -191,6 +229,12 @@ export default function App() {
               <Link className="button" to="/specimens">
                 From Library
               </Link>
+              <button
+                aria-pressed={workspaceSketch}
+                onClick={() => setWorkspaceSketch((open) => !open)}
+              >
+                Sketchbook
+              </button>
               <button
                 onClick={() => setSavingSpecimen(true)}
                 disabled={!model.bitmap || model.loading}
@@ -242,7 +286,7 @@ export default function App() {
             <aside
               className="inspector"
               aria-label="Segmentation controls"
-              hidden={!segmentVisible}
+              hidden={!segmentVisible || workspaceSketch}
             >
               {segmentMounted && (
                 <CellSegmentation
@@ -275,7 +319,7 @@ export default function App() {
             <aside
               className="inspector"
               aria-label="Measurements and selected observations"
-              hidden={segmentVisible}
+              hidden={segmentVisible || workspaceSketch}
             >
               {model.bitmap && (
                 <ImageAdjustments
@@ -340,6 +384,16 @@ export default function App() {
                 </div>
               </section>
             </aside>
+            {workspaceSketch && active === "workspace" && (
+              <aside className="inspector">
+                <Sketchbook
+                  compact
+                  sketch={sketch}
+                  reference={specimenReference}
+                  onClose={() => setWorkspaceSketch(false)}
+                />
+              </aside>
+            )}
           </div>
           <details className="workspace-results" open>
             <summary>
@@ -389,12 +443,39 @@ export default function App() {
           active={active === "measurements"}
           model={model}
           announce={wb.announce}
-        />
+          sketchOpen={analysisSketch}
+          onToggleSketch={() => setAnalysisSketch((open) => !open)}
+        >
+          {active === "measurements" && analysisSketch && (
+            <div className="pilot-sketch-grid pilot-analysis-sketch">
+              <SpecimenReference image={model.image} />
+              <Sketchbook
+                sketch={sketch}
+                reference={specimenReference}
+                compact
+                onClose={() => setAnalysisSketch(false)}
+              />
+            </div>
+          )}
+        </ResearchData>
         <SpecimenLibrary
           active={active === "specimens"}
           saving={savingSpecimen}
           onClose={() => setSavingSpecimen(false)}
           wb={wb}
+          onOpenSketch={async (blob) => {
+            const entry = readSketch(await blob.text());
+            if (
+              sketch.document.strokes.length &&
+              !window.confirm(
+                "Replace the current Sketchbook drawing with this saved sketch?",
+              )
+            )
+              return;
+            sketch.replace(entry.drawing);
+            setSavedSketch(entry);
+            navigate("/sketchbook");
+          }}
           onUseRecording={(file, metadata) => {
             setLibraryRecording({ file, metadata });
             navigate("/live");
@@ -412,10 +493,50 @@ export default function App() {
             onTransfer={wb.openImage}
             transferring={model.loading}
             libraryRecording={libraryRecording}
+            sketch={sketch}
             onRecordingLoaded={() => setLibraryRecording(null)}
           />
         )}
         <Sources active={active === "sources"} />
+        {(active === "creative" || active === "export") && (
+          <CreativeLab
+            key={active}
+            exportOnly={active === "export"}
+            model={model}
+            chooseImage={chooseImage}
+            sketch={sketch}
+            creative={creative}
+            wb={wb}
+          />
+        )}
+        {active === "sketchbook" && (
+          <section className="view pilot-view">
+            <header className="pilot-heading">
+              <div>
+                <h1>Sketchbook Studio</h1>
+                <p>Draw independently or alongside a specimen.</p>
+              </div>
+              <Link className="button" to="/export">
+                Export Studio
+              </Link>
+            </header>
+            <div className="pilot-sketch-grid">
+              <div>
+                <SpecimenReference image={sketchImage} />
+                {savedSketch && sketchReference?.name && !sketchImage && (
+                  <p>Saved reference · {sketchReference.name}</p>
+                )}
+                {savedSketch && model.image && !sketchImage && (
+                  <button onClick={() => setSavedSketch(null)}>
+                    Use current specimen as reference
+                  </button>
+                )}
+              </div>
+              <Sketchbook sketch={sketch} reference={sketchReference} />
+            </div>
+          </section>
+        )}
+        {active === "feedback" && <PilotFeedback />}
       </ResearchLayout>
       <input
         id="image-file"

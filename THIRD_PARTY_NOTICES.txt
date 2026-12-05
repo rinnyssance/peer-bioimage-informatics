@@ -2309,3 +2309,5 @@ OpenCV.js experimental tracking runtime: OpenCV 4.12.0, packaged as @techstark/o
 
 Optional scikit-image 0.26.0 engine: Copyright scikit-image contributors and component authors; BSD and component notices retained in docs/notices/scikit-image-LICENSE.txt. Python dependencies retain their respective licenses and are not bundled in the web artifact. Citation: van der Walt et al. (2014), PeerJ 2:e453, doi:10.7717/peerj.453.
 CTC Fluo-N2DH-GOWT1 example: Dr. E. Bartova and Cell Tracking Challenge, doi:10.5281/zenodo.15608211, CC-BY-4.0. Full credit, source hash and derivative changes: assets/gowt1-attribution.json and docs/SEGMENTATION.md. No private microscope media is included in public artifacts.
+
+Pilot fonts: Inter (The Inter Project Authors), Newsreader (The Newsreader Project Authors), and Spline Sans Mono (The Spline Sans Mono Project Authors) are redistributed in their original, unmodified form under SIL OFL 1.1. Copyright and license texts are in assets/fonts/*-OFL.txt. Source: the Google Fonts repository at commit 4662aa00aa3cbe69de11428b65ead922c2ab9683. See docs/PILOT.md for direct upstream references.

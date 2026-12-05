@@ -866,6 +866,10 @@
     align-content: start;
   }
 
+  .workspace-shell .inspector {
+    grid-auto-rows: max-content;
+  }
+
   .workspace-shell .image-stage {
     height: clamp(
       215px,

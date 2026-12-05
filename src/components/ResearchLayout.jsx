@@ -27,6 +27,8 @@ export function ResearchNavigation() {
     ["measurements", "Analysis", "dataset"],
     ["observations", "Records", "records"],
     ["specimens", "Library", "specimen"],
+    ["creative", "Creative Lab", "workspace"],
+    ["sketchbook", "Sketchbook", "records"],
   ];
   return (
     <nav aria-label="Main navigation">
@@ -151,8 +153,8 @@ export default function ResearchLayout({
             >
               <Icon name="save" size={17} /> Save
             </button>
-            <Link to="/observations">
-              <Icon name="export" size={17} /> Records & export
+            <Link to="/export">
+              <Icon name="export" size={17} /> Export Studio
             </Link>
             <Link to="/sources">
               <Icon name="info" size={17} /> Sources

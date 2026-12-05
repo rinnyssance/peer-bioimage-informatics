@@ -232,6 +232,28 @@ const fs = require("node:fs/promises"),
         audio: false,
         video: { deviceId: { exact: "test-camera-b" } },
       });
+      mark(prefix + ": Sketchbook dock retains the active camera");
+      await page.locator("#live-video").evaluate((video) => {
+        window.__videoBeforeDock = video;
+        window.__streamBeforeDock = video.srcObject;
+      });
+      await page.locator("#live-sketchbook").click();
+      const dock = page.getByRole("region", { name: "Sketchbook drawing" });
+      await dock.getByLabel("Sketch canvas").waitFor();
+      assert.equal(
+        await page
+          .locator("#live-video")
+          .evaluate(
+            (video) =>
+              video === window.__videoBeforeDock &&
+              video.srcObject === window.__streamBeforeDock &&
+              video.srcObject.getVideoTracks()[0].readyState === "live",
+          ),
+        true,
+      );
+      await dock.getByRole("button", { name: "Close Sketchbook" }).click();
+      assert.equal(await page.evaluate(() => window.__requests.length), 1);
+      assert.equal(await page.evaluate(() => window.__trackStops), 0);
       await page.locator("#lab-drawer-diagnostics").click();
       assert.match(await page.locator("#live-settings").innerText(), /640/);
       assert.match(
@@ -371,7 +393,9 @@ const fs = require("node:fs/promises"),
       await page.locator("#lab-drawer-captures").click();
       await page.locator("#live-discard-clip").click();
       mark(prefix + ": responsive layouts");
-      for (const width of [320, 390, 768, 945, 1000, 1100, 1250, 1366, 1440, 1920]) {
+      for (const width of [
+        320, 390, 768, 945, 1000, 1100, 1250, 1366, 1440, 1920,
+      ]) {
         await page.setViewportSize({ width, height: 900 });
         for (let theme = 0; theme < 2; theme++) {
           assert.equal(
@@ -383,14 +407,35 @@ const fs = require("node:fs/promises"),
           );
           // A wrapped navigation row must remain inside the header, above acquisition.
           const layout = await page.evaluate(() => {
-            const header=document.querySelector(".live-shell .masthead").getBoundingClientRect();
-            const toolbar=document.querySelector(".lab-toolbar").getBoundingClientRect();
-            const nav=document.querySelector(".masthead nav").getBoundingClientRect();
-            return {headerBottom:header.bottom,toolbarTop:toolbar.top,navBottom:nav.bottom,pageScroll:document.documentElement.scrollHeight>innerHeight};
+            const header = document
+              .querySelector(".live-shell .masthead")
+              .getBoundingClientRect();
+            const toolbar = document
+              .querySelector(".lab-toolbar")
+              .getBoundingClientRect();
+            const nav = document
+              .querySelector(".masthead nav")
+              .getBoundingClientRect();
+            return {
+              headerBottom: header.bottom,
+              toolbarTop: toolbar.top,
+              navBottom: nav.bottom,
+              pageScroll: document.documentElement.scrollHeight > innerHeight,
+            };
           });
-          assert.ok(layout.navBottom <= layout.headerBottom + 1,`navigation escapes header at ${width}`);
-          assert.ok(layout.headerBottom <= layout.toolbarTop + 1,`header overlaps camera toolbar at ${width}`);
-          assert.equal(layout.pageScroll,false,`vertical page overflow at ${width}`);
+          assert.ok(
+            layout.navBottom <= layout.headerBottom + 1,
+            `navigation escapes header at ${width}`,
+          );
+          assert.ok(
+            layout.headerBottom <= layout.toolbarTop + 1,
+            `header overlaps camera toolbar at ${width}`,
+          );
+          assert.equal(
+            layout.pageScroll,
+            false,
+            `vertical page overflow at ${width}`,
+          );
           await page.locator("#theme").click();
         }
       }

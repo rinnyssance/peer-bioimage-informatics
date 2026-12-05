@@ -179,7 +179,14 @@ function DataTable({ published, rows, pairs }) {
   );
 }
 
-export default function ResearchData({ active, model, announce }) {
+export default function ResearchData({
+  active,
+  model,
+  announce,
+  sketchOpen,
+  onToggleSketch,
+  children,
+}) {
   const [dataset, setDataset] = useState("published");
   const [feature, setFeature] = useState(FEATURES[0][0]);
   const [filter, setFilter] = useState("");
@@ -232,6 +239,9 @@ export default function ResearchData({ active, model, announce }) {
           </p>
         </div>
         <div className="button-row">
+          <button aria-pressed={sketchOpen} onClick={onToggleSketch}>
+            Sketchbook
+          </button>
           <button
             id="export-data"
             className="primary"
@@ -249,6 +259,7 @@ export default function ResearchData({ active, model, announce }) {
           </button>
         </div>
       </div>
+      {children}
       <div className="tabs" role="group" aria-label="Dataset">
         <button
           id="dataset-published"

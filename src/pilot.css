@@ -1,0 +1,322 @@
+@font-face {
+  font-family: Newsreader;
+  src: url("../assets/fonts/newsreader.ttf") format("truetype");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Inter;
+  src: url("../assets/fonts/inter.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Spline Sans Mono";
+  src: url("../assets/fonts/spline-sans-mono.ttf") format("truetype");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+:root {
+  --paper: #f2ebdd;
+  --white: #f9f4ea;
+  --ink: #1c1d1b;
+  --muted: #4d463b;
+  --line: #c7bca9;
+  --copper: #735a2e;
+  --copper-light: #e8d7ba;
+  --sage: #e2e8da;
+  --blue: #cfe8ea;
+  --stage: #1c1d1b;
+  --logo: #1c1d1b;
+  --rail-width: 184px;
+  --inspector-width: 291px;
+  font-family: Inter, "Segoe UI", sans-serif;
+}
+body.dark {
+  --paper: #1c1d1b;
+  --white: #222320;
+  --ink: #f2ebdd;
+  --muted: #c7bca9;
+  --line: #59564e;
+  --copper: #b89a68;
+  --copper-light: #594319;
+  --sage: #3b4b38;
+  --blue: #004f53;
+  --stage: #131412;
+  --logo: #f2ebdd;
+}
+body,
+body.dark {
+  background-image: none;
+}
+.brand strong,
+h1,
+h2,
+h3 {
+  font-family: Newsreader, Georgia, serif;
+}
+.mono,
+output,
+td {
+  font-variant-numeric: tabular-nums;
+}
+.mono,
+output,
+td.mono {
+  font-family: "Spline Sans Mono", monospace;
+}
+.masthead nav {
+  gap: 3px;
+}
+.masthead nav a {
+  white-space: nowrap;
+}
+.botanical-border {
+  opacity: 0.32;
+}
+.pilot-view {
+  padding-top: 12px;
+  padding-bottom: 22px;
+}
+.pilot-view input,
+.pilot-sketch input {
+  accent-color: var(--copper);
+}
+.pilot-heading,
+.pilot-panel-title,
+.pilot-display-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pilot-heading {
+  margin: 0 0 17px;
+}
+.pilot-heading h1,
+.pilot-panel-title h2,
+.pilot-card h2 {
+  margin: 0;
+}
+.pilot-heading p,
+.pilot-card p {
+  margin: 4px 0 0;
+}
+.pilot-creative-grid {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr) minmax(240px, 290px);
+  gap: 12px;
+  align-items: start;
+}
+.pilot-card,
+.pilot-sketch {
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-width: 0;
+  padding: 13px;
+}
+.pilot-card {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+}
+.pilot-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  gap: 4px;
+}
+.pilot-presets button,
+.pilot-drawing-tools button {
+  font-size: 0.78rem;
+  padding-inline: 6px;
+}
+.pilot-view button[aria-pressed="true"],
+.pilot-sketch button[aria-pressed="true"],
+#live-sketchbook[aria-pressed="true"] {
+  border-color: var(--copper);
+  background: var(--copper-light);
+}
+.pilot-display {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.pilot-display-toolbar {
+  min-height: 44px;
+}
+.pilot-creative-label {
+  color: var(--copper);
+  font-size: 0.85rem;
+}
+.pilot-reference {
+  margin: 0;
+  background: var(--stage);
+  color: #f2ebdd;
+  min-height: 235px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.pilot-reference img {
+  display: block;
+  width: 100%;
+  max-height: min(56vh, 620px);
+  object-fit: contain;
+}
+.pilot-reference figcaption {
+  font-size: 0.8rem;
+  padding: 7px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.pilot-empty {
+  text-align: center;
+  padding: 14px;
+}
+.pilot-adjustments label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 100%;
+  font-size: 0.82rem;
+}
+.pilot-adjustments input {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.pilot-adjustments .workspace-intensity {
+  width: 100%;
+}
+.pilot-sketch-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 12px;
+}
+.pilot-sketch {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.pilot-drawing-tools,
+.pilot-paper-tools,
+.pilot-pigments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.pilot-paper-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+}
+.pilot-paper-tools input[type="range"] {
+  width: 72px;
+}
+.pilot-paper-tools input[type="color"],
+.pilot-pigments button {
+  width: 32px;
+  min-height: 32px;
+}
+.pilot-pigments button[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.pilot-canvas {
+  display: block;
+  width: min(100%, 800px);
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  touch-action: none;
+  cursor: crosshair;
+  background-color: #f2ebdd;
+}
+.pilot-canvas[data-paper="white"] {
+  background-color: #fff;
+}
+.pilot-canvas[data-paper="grid"] {
+  background-image:
+    repeating-linear-gradient(90deg, #c7bca9 0 1px, transparent 1px 3%),
+    repeating-linear-gradient(0deg, #c7bca9 0 1px, transparent 1px 4%);
+}
+.pilot-canvas[data-paper="transparent"] {
+  background-color: #fff;
+  background-image: conic-gradient(
+    #e0ddd8 25%,
+    #fff 0 50%,
+    #e0ddd8 0 75%,
+    #fff 0
+  );
+  background-size: 20px 20px;
+}
+.pilot-sketch-docked {
+  min-height: 0;
+  overflow: auto;
+}
+.pilot-analysis-sketch {
+  margin-block: 0 16px;
+}
+.lab-workspace-body[data-sketch="open"] {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 37%);
+}
+.pilot-export-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.pilot-feedback {
+  max-width: 630px;
+}
+.pilot-feedback label,
+.pilot-feedback select,
+.pilot-feedback textarea {
+  width: 100%;
+}
+
+@media (max-width: 1100px) {
+  .masthead nav a svg {
+    display: none;
+  }
+  .pilot-creative-grid {
+    grid-template-columns: 145px minmax(0, 1fr) minmax(200px, 250px);
+  }
+}
+@media (max-width: 820px) {
+  .pilot-creative-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 215px);
+  }
+  .pilot-creative-grid > aside:first-child {
+    grid-column: 1 / -1;
+  }
+  .pilot-presets {
+    grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+  }
+  .pilot-export-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 680px) {
+  .lab-workspace-body[data-sketch="open"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(130px, 1fr) minmax(144px, 1fr);
+    overflow: auto;
+  }
+  .pilot-creative-grid,
+  .pilot-sketch-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pilot-reference {
+    min-height: 160px;
+  }
+}

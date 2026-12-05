@@ -46,6 +46,7 @@ const fs = require("node:fs/promises"),
                 ".json": "application/json",
                 ".png": "image/png",
                 ".svg": "image/svg+xml",
+                ".ttf": "font/ttf",
                 ".md": "text/plain",
               }[path.extname(file)] || "application/octet-stream",
           });
@@ -100,6 +101,137 @@ const fs = require("node:fs/promises"),
         .waitFor();
       result.passed.push(
         `${mount}: browser watershed processes credited microscopy, saves and reopens a Library run, and makes zero localhost API requests`,
+      );
+      await page.keyboard.press("Escape");
+      await page.locator('[data-view="creative"]').click();
+      const specimen = page.getByRole("img", {
+        name: "Current microscopy specimen",
+      });
+      await specimen.waitFor();
+      await page.evaluate(async () => {
+        await Promise.all(
+          ["Inter", "Newsreader", '"Spline Sans Mono"'].map((family) =>
+            document.fonts.load("400 16px " + family).then((faces) => {
+              if (!faces.length)
+                throw new Error("Pilot font missing: " + family);
+            }),
+          ),
+        );
+      });
+      const source = await specimen.getAttribute("src");
+      await page.getByRole("button", { name: "Amber", exact: true }).click();
+      assert.match(
+        await specimen.evaluate((image) => image.style.filter),
+        /sepia\(0.65\)/,
+      );
+      await page.getByRole("button", { name: "Original", exact: true }).click();
+      assert.equal(
+        await specimen.evaluate((image) => image.style.filter),
+        "none",
+      );
+      assert.equal(await specimen.getAttribute("src"), source);
+      await page.getByRole("button", { name: "Edited", exact: true }).click();
+      if (mount !== "/") {
+        await page.screenshot({
+          path: path.join(output, "creative-lab-ivory.png"),
+        });
+        await page.locator("#theme").click();
+        await page.screenshot({
+          path: path.join(output, "creative-lab-darkroom.png"),
+        });
+      }
+      await page
+        .getByRole("link", { name: "Open Sketchbook", exact: true })
+        .click();
+      const drawing = page.getByRole("region", { name: "Sketchbook drawing" });
+      const canvas = drawing.getByLabel("Sketch canvas");
+      await canvas.waitFor();
+      const bounds = await canvas.boundingBox();
+      await page.mouse.move(bounds.x + 30, bounds.y + 30);
+      await page.mouse.down();
+      await page.mouse.move(bounds.x + 150, bounds.y + 90, { steps: 8 });
+      await page.mouse.up();
+      const undo = drawing.getByRole("button", { name: "Undo", exact: true });
+      assert.equal(await undo.isEnabled(), true);
+      await undo.click();
+      assert.equal(await undo.isEnabled(), false);
+      await drawing.getByRole("button", { name: "Redo", exact: true }).click();
+      await drawing
+        .getByRole("button", { name: "Save Sketch", exact: true })
+        .click();
+      await drawing.getByText("Sketch saved to Library.").waitFor();
+      const pngDownload = page.waitForEvent("download");
+      await drawing
+        .getByRole("button", { name: "Export Sketch PNG", exact: true })
+        .click();
+      const png = await fs.readFile(await (await pngDownload).path());
+      assert.equal(png.readUInt32BE(16), 800);
+      assert.equal(png.readUInt32BE(20), 600);
+      if (mount !== "/")
+        await page.screenshot({
+          path: path.join(output, "sketchbook-studio.png"),
+        });
+      await page.locator('[data-view="specimens"]').click();
+      await page.reload();
+      await page
+        .getByRole("button", { name: "Open sketch", exact: true })
+        .click();
+      await drawing
+        .getByRole("button", { name: "Save Sketch", exact: true })
+        .waitFor();
+      assert.equal(
+        await drawing
+          .getByRole("button", { name: "Save Sketch", exact: true })
+          .isEnabled(),
+        true,
+      );
+      await page.locator('[data-view="measurements"]').click();
+      await page
+        .locator("#measurements")
+        .getByRole("button", { name: "Sketchbook", exact: true })
+        .click();
+      assert.equal(
+        await drawing
+          .getByRole("button", { name: "Save Sketch", exact: true })
+          .isEnabled(),
+        true,
+      );
+      await drawing.getByRole("button", { name: "Close Sketchbook" }).click();
+      await page.locator('[data-view="sketchbook"]').click();
+      await page
+        .getByRole("link", { name: "Export Studio", exact: true })
+        .first()
+        .click();
+      const shareDownload = page.waitForEvent("download");
+      await page
+        .getByRole("button", { name: "Download specimen and sketch PNG" })
+        .click();
+      assert.equal(
+        (await shareDownload).suggestedFilename(),
+        "peer-specimen-and-sketch.png",
+      );
+      await page.locator('[data-view="creative"]').click();
+      for (const width of [390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 1000 });
+        assert.equal(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth > innerWidth,
+          ),
+          false,
+        );
+      }
+      await page.getByRole("link", { name: "Optional pilot feedback" }).click();
+      await page
+        .getByLabel("What could be improved?")
+        .fill("Private local pilot response");
+      const feedbackDownload = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Download feedback" }).click();
+      const feedback = JSON.parse(
+        await fs.readFile(await (await feedbackDownload).path(), "utf8"),
+      );
+      assert.equal(feedback.responses.comments, "Private local pilot response");
+      result.passed.push(
+        `${mount}: local fonts, Creative Display isolation, drawing history, Library persistence and PNG and feedback downloads`,
       );
       await context.close();
     }

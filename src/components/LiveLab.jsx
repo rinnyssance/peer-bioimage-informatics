@@ -17,6 +17,7 @@ import { LIMITS } from "../session-limits.js";
 import { saveLibraryAsset } from "../specimen-library.js";
 
 import ImageAdjustments from "./ImageAdjustments.jsx";
+import Sketchbook from "./Sketchbook.jsx";
 import { DEFAULT_RECIPE, displayFilter } from "../display-recipe.js";
 const stamp = (value) => value.replace(/[:.]/g, "-");
 export default function LiveLab({
@@ -25,7 +26,9 @@ export default function LiveLab({
   transferring,
   libraryRecording,
   onRecordingLoaded,
+  sketch,
 }) {
+  const [sketchOpen, setSketchOpen] = useState(false);
   const [recipe, setRecipe] = useState(DEFAULT_RECIPE);
   const [comparison, setComparison] = useState("processed");
   const lab = useLiveLab(active),
@@ -120,14 +123,16 @@ export default function LiveLab({
       }).then(
         () => {
           entry.state = "saved";
-          if (currentMedia.current[kind] === item) setMessage("Saved to Library");
+          if (currentMedia.current[kind] === item)
+            setMessage("Saved to Library");
         },
         (error) => {
           entry.state = "failed";
-          if (currentMedia.current[kind] === item) setMessage(
-            "Library save failed. Use Export to keep a copy or retry. " +
-              error.message,
-          );
+          if (currentMedia.current[kind] === item)
+            setMessage(
+              "Library save failed. Use Export to keep a copy or retry. " +
+                error.message,
+            );
         },
       );
     }
@@ -294,15 +299,28 @@ export default function LiveLab({
         </span>
         <button
           id="lab-toggle-inspector"
-          onClick={() => setSideOpen((x) => !x)}
-          aria-expanded={sideOpen}
+          onClick={() => {
+            if (sketchOpen) {
+              setSketchOpen(false);
+              setSideOpen(true);
+            } else setSideOpen((x) => !x);
+          }}
+          aria-expanded={sideOpen && !sketchOpen}
         >
           Inspector
+        </button>
+        <button
+          id="live-sketchbook"
+          onClick={() => setSketchOpen((open) => !open)}
+          aria-pressed={sketchOpen}
+        >
+          Sketchbook
         </button>
       </div>
       <div
         className="lab-workspace-body"
         data-side={sideOpen ? "open" : "closed"}
+        data-sketch={sketchOpen ? "open" : "closed"}
       >
         <div className="lab-center">
           <div className="lab-mode-bar" role="group" aria-label="Live Lab mode">
@@ -419,7 +437,7 @@ export default function LiveLab({
             {lab.note && <span id="live-note">{lab.note}</span>}
           </div>
         </div>
-        <aside className="lab-side" hidden={!sideOpen}>
+        <aside className="lab-side" hidden={!sideOpen || sketchOpen}>
           <div className="lab-side-tabs">
             <button
               id="lab-controls-tab"
@@ -529,6 +547,14 @@ export default function LiveLab({
             hidden={sideTab !== "inspector"}
           />
         </aside>
+        {sketchOpen && active && (
+          <Sketchbook
+            compact
+            sketch={sketch}
+            reference={{ kind: "live" }}
+            onClose={() => setSketchOpen(false)}
+          />
+        )}
       </div>
       <section className="lab-drawer" aria-label="Scientific results drawer">
         <div
@@ -949,9 +975,9 @@ export default function LiveLab({
           before drawing biological conclusions.
         </p>
         <p>
-          Peer Web analyzes images with OpenCV.js on this device.
-          Peer Local uses the Python watershed engine. The engines use
-          different methods and their results may differ.
+          Peer Web analyzes images with OpenCV.js on this device. Peer Local
+          uses the Python watershed engine. The engines use different methods
+          and their results may differ.
         </p>
         <p>
           Leaving Live Lab or hiding the tab stops the camera and finishes

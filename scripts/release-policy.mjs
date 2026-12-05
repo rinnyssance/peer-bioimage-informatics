@@ -12,6 +12,11 @@ import path from "node:path";
 
 export const sha256 = (bytes) =>
   createHash("sha256").update(bytes).digest("hex");
+const reviewedFonts = ["inter", "newsreader", "spline-sans-mono"];
+const fontFamily = (name) =>
+  reviewedFonts.find((font) =>
+    new RegExp(`^assets/${font}-[\\w-]{6,}\\.ttf$`).test(name),
+  );
 export function safePath(name) {
   if (
     typeof name !== "string" ||
@@ -147,9 +152,17 @@ export async function auditSource(root, policy) {
     scanText(name, bytes);
     // Read-only: apply Git's path-specific clean/EOL filters without -w.
     // Raw working SHA-256 remains separately recorded for build integrity.
-    const blob = execFileSync("git", ["hash-object", `--path=${name}`, "--stdin"], {
-      cwd: root, input: bytes, stdio: ["pipe", "pipe", "ignore"],
-    }).toString().trim();
+    const blob = execFileSync(
+      "git",
+      ["hash-object", `--path=${name}`, "--stdin"],
+      {
+        cwd: root,
+        input: bytes,
+        stdio: ["pipe", "pipe", "ignore"],
+      },
+    )
+      .toString()
+      .trim();
     files.push({
       ...record,
       git_blob_sha1: blob,
@@ -182,7 +195,10 @@ export async function auditSource(root, policy) {
       throw new Error(`Unapproved staged path: ${name}`);
     const bytes = git(["show", `:${name}`]);
     scanText(name, bytes);
-    const stagedBlob = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+    const stagedBlob = createHash("sha1")
+      .update(`blob ${bytes.length}\0`)
+      .update(bytes)
+      .digest("hex");
     if (stagedBlob !== files.find((file) => file.path === name).git_blob_sha1)
       throw new Error(
         `Staged content differs from reviewed working file: ${name}`,
@@ -217,7 +233,10 @@ export function generatedFiles(manifest) {
       ...(entry.assets || []),
     ]) {
       assertPublicName(name);
-      if (!/^assets\/[\w.-]+-[\w-]{6,}\.(?:js|css|svg|png)$/.test(name))
+      if (
+        !fontFamily(name) &&
+        !/^assets\/[\w.-]+-[\w-]{6,}\.(?:js|css|svg|png)$/.test(name)
+      )
         throw new Error(`Unapproved generated filename: ${name}`);
       files.add(name);
     }
@@ -267,6 +286,17 @@ export async function verifyArtifact(root, output, policy) {
     assertPublicName(name);
     const record = await checkedFile(output, name);
     scanText(name, await readFile(path.join(output, name)));
+    const family = fontFamily(name);
+    if (family) {
+      const source = `assets/fonts/${family}.ttf`;
+      if (
+        !policy.sourceFiles.includes(source) ||
+        manifest[source]?.file !== name ||
+        record.sha256 !== (await checkedFile(root, source)).sha256
+      ) {
+        throw new Error(`Generated font differs from approved source: ${name}`);
+      }
+    }
     if (
       policy.publicFiles.includes(name) &&
       record.sha256 !== (await checkedFile(root, name)).sha256
