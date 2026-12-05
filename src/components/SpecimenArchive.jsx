@@ -1,9 +1,15 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { assetPath } from "../browser-io.js";
-import { SourceDocument } from "./SourceDocument.jsx";
+import { preparedSpecimens } from "../prepared-specimens.js";
 
-export default function SpecimenArchive({ active, onUpload, onExample }) {
+export default function SpecimenArchive({
+  active,
+  onUpload,
+  onExample,
+  onPrepared,
+  busy,
+}) {
   return (
     <section id="specimens" className="view" hidden={!active}>
       <div className="page-heading">
@@ -19,6 +25,59 @@ export default function SpecimenArchive({ active, onUpload, onExample }) {
           ＋ Open your image
         </button>
       </div>
+      <section
+        aria-labelledby="prepared-slides-heading"
+        className="prepared-slides"
+      >
+        <h2 id="prepared-slides-heading">Prepared slides</h2>
+        <p>Choose a microscopy field to open it in the Research Workspace.</p>
+        <div className="prepared-grid">
+          {preparedSpecimens.map((specimen) => {
+            const {
+              id,
+              name,
+              scientificName,
+              path,
+              width,
+              height,
+              source,
+              scaleBar,
+            } = specimen;
+            return (
+              <article key={id} className="panel prepared-card">
+                <button
+                  className="prepared-thumbnail"
+                  aria-label={`Open ${name} in Workspace`}
+                  onClick={() => onPrepared(id)}
+                  disabled={busy}
+                >
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={assetPath(path)}
+                    alt=""
+                    width={width}
+                    height={height}
+                  />
+                </button>
+                <h3>{name}</h3>
+                {scientificName && (
+                  <p>
+                    <i>{scientificName}</i>
+                  </p>
+                )}
+                <p className="fine">
+                  {scaleBar ? "Source scale bar" : "Uncalibrated"}
+                </p>
+                <p className="fine prepared-credit">
+                  {source.author} · <a href={source.url}>Image source</a> ·{" "}
+                  <a href={source.licenseUrl}>{source.license}</a>
+                </p>
+              </article>
+            );
+          })}
+        </div>
+      </section>
       <div className="archive-grid">
         <article className="specimen-card">
           <img

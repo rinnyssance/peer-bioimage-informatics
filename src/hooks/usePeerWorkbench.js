@@ -10,6 +10,7 @@ import {
   validateSession,
 } from '../core.js';
 import { LIMITS, EXAMPLE_IDENTITY } from '../session-limits.js';
+import { preparedSpecimen, preparedCalibration } from '../prepared-specimens.js';
 import {
   inspectImage,
   openSession,
@@ -684,6 +685,22 @@ export function usePeerWorkbench(onImageOpened) {
           throw new Error('Bundled datasets are still loading.');
         return preparedExample(latest.current.datasets);
       }, 'Worked example opened.'),
+    openPrepared: (id) =>
+      load(async () => {
+        const specimen = preparedSpecimen(id);
+        if (!specimen) throw new Error('This prepared slide is unavailable.');
+        const response = await fetch(assetPath(specimen.path));
+        if (!response.ok) throw new Error('Could not load the prepared image.');
+        const jpeg = new Blob([await response.blob()], { type: 'image/jpeg' });
+        const inspected = await inspectImage({
+          id,
+          name: specimen.name,
+          src: await readDataURL(jpeg),
+          example: false,
+          sha256: specimen.sha256,
+        }, decodeRaster);
+        return { inspected, rows: [], session: preparedCalibration(specimen) };
+      }, 'Prepared specimen opened.'),
     openImage: (file, sourceNote) =>
       load(async () => {
         if (!['image/png', 'image/jpeg'].includes(file.type))

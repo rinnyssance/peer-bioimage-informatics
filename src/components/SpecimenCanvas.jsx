@@ -4,6 +4,7 @@ import { toImagePoint } from "../core.js";
 import { number } from "../browser-io.js";
 import { drawSpecimen } from "../canvas-render.js";
 import { Icon, Tabs } from "./InterfaceElements.jsx";
+import { displayScaleBar, preparedSpecimen } from "../prepared-specimens.js";
 
 function ViewPreview({ bitmap, rows, overlays }) {
   const ref = useRef(null);
@@ -45,6 +46,7 @@ export function MeasurementToolbar({
   onFullscreen,
   canFullscreen,
   ready,
+  onDigitalObjective,
 }) {
   return (
     <div className="stage-tools">
@@ -79,6 +81,24 @@ export function MeasurementToolbar({
         </button>
       </div>
       <div className="tool-group zoom-tools">
+        {onDigitalObjective && (
+          <label className="prepared-objective">
+            Digital view
+            <select
+              value=""
+              onChange={(event) =>
+                onDigitalObjective(Number(event.target.value))
+              }
+            >
+              <option value="" disabled>
+                Choose
+              </option>
+              <option value="1">Fit</option>
+              <option value="2">2× fit</option>
+              <option value="4">4× fit</option>
+            </select>
+          </label>
+        )}
         <button
           id="zoom-out"
           aria-label="Zoom out"
@@ -152,19 +172,31 @@ export default function SpecimenCanvas({
     [fullscreen, setFullscreen] = useState(false);
   const width = image?.raster.width ?? 512,
     height = image?.raster.height ?? 512;
-  const fit = useCallback(() => {
-    if (!bitmap || !active || !stageRef.current) return;
-    setZoom(
-      Math.max(
-        0.05,
-        Math.min(
-          (stageRef.current.clientWidth - 48) / bitmap.naturalWidth,
-          (stageRef.current.clientHeight - 48) / bitmap.naturalHeight,
-          2,
+  const scaleBar =
+    scale && overlays
+      ? displayScaleBar(scale, zoom, Math.min(100, (width * zoom) / 3))
+      : null;
+  const fitDigitalView = useCallback(
+    (factor) => {
+      if (!bitmap || !active || !stageRef.current) return;
+      setZoom(
+        Math.max(
+          0.05,
+          Math.min(
+            factor *
+              Math.min(
+                (stageRef.current.clientWidth - 48) / bitmap.naturalWidth,
+                (stageRef.current.clientHeight - 48) / bitmap.naturalHeight,
+                2,
+              ),
+            8,
+          ),
         ),
-      ),
-    );
-  }, [bitmap, active]);
+      );
+    },
+    [bitmap, active],
+  );
+  const fit = useCallback(() => fitDigitalView(1), [fitDigitalView]);
   useEffect(() => {
     if (!bitmap || !active || fittedBitmap.current === bitmap) return;
     const frame = requestAnimationFrame(() => {
@@ -278,6 +310,9 @@ export default function SpecimenCanvas({
           onFullscreen={toggleFullscreen}
           canFullscreen={Boolean(document.fullscreenEnabled)}
           ready={Boolean(bitmap)}
+          onDigitalObjective={
+            preparedSpecimen(image?.id) ? fitDigitalView : null
+          }
         />
         <div
           id="image-stage"
@@ -332,6 +367,18 @@ export default function SpecimenCanvas({
                 if (bitmap) setCoordinate(eventPoint(event));
               }}
             />
+            {scaleBar && (
+              <div
+                className="prepared-scale-bar"
+                aria-label={`Scale bar ${scaleBar.label}`}
+              >
+                <span>{scaleBar.label}</span>
+                <span
+                  className="prepared-scale-rule"
+                  style={{ width: scaleBar.width }}
+                />
+              </div>
+            )}
           </div>
           <div className="canvas-mode-label">
             <Icon name="ruler" size={15} />

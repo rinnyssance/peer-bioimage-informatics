@@ -4,6 +4,7 @@ import { download } from "../browser-io.js";
 import { imageBytes } from "../session.js";
 import { canvasPNG, flattenSketch, makeCanvas } from "../sketch.js";
 import IntensityHistogram from "./IntensityHistogram.jsx";
+import { preparedSpecimen } from "../prepared-specimens.js";
 
 const presets = {
   Natural: {},
@@ -31,6 +32,7 @@ function displayFilter(recipe) {
 }
 
 export function SpecimenReference({ image, filter = "none", compare = "" }) {
+  const source = preparedSpecimen(image?.id)?.source;
   return (
     <figure className="pilot-reference">
       {image ? (
@@ -42,6 +44,12 @@ export function SpecimenReference({ image, filter = "none", compare = "" }) {
           />
           <figcaption>
             {image.name} {compare && `· ${compare}`}
+            {source && (
+              <span className="prepared-figure-credit">
+                {source.author} · <a href={source.url}>Image source</a> ·{" "}
+                <a href={source.licenseUrl}>{source.license}</a>
+              </span>
+            )}
           </figcaption>
         </>
       ) : (
@@ -71,12 +79,15 @@ function creativeImage(bitmap, filter) {
   return canvas;
 }
 
-function shareCard(bitmap, filter, sketch) {
+function shareCard(bitmap, filter, sketch, source) {
   const pane = creativeImage(bitmap, filter);
   const withSketch = Boolean(sketch);
   const width = withSketch ? pane.width * 2 + 96 : pane.width + 64;
   const height = Math.max(pane.height, withSketch ? 350 : 120);
-  const canvas = makeCanvas(Math.max(width, 420), height + 115);
+  const canvas = makeCanvas(
+    Math.max(width, 420),
+    height + (source ? 163 : 115),
+  );
   const context = canvas.getContext("2d");
   context.fillStyle = "#F2EBDD";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -115,6 +126,15 @@ function shareCard(bitmap, filter, sketch) {
     height + 93,
     canvas.width - 64,
   );
+  if (source) {
+    context.fillText(
+      `${source.title} · ${source.author} · ${source.license}`,
+      32,
+      height + 115,
+      canvas.width - 64,
+    );
+    context.fillText(source.url, 32, height + 137, canvas.width - 64);
+  }
   return canvas;
 }
 
@@ -127,6 +147,7 @@ export function CreativeLab({
   creative,
 }) {
   const { image, bitmap } = model;
+  const source = preparedSpecimen(image?.id)?.source;
   const { recipe, setRecipe, preset, setPreset, original, setOriginal } =
     creative;
   const [status, setStatus] = useState("");
@@ -148,6 +169,7 @@ export function CreativeLab({
                 bitmap,
                 filter,
                 kind === "pair" ? sketch.document : null,
+                source,
               );
       const names = {
         drawing: "sketch",

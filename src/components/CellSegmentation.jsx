@@ -13,6 +13,7 @@ import { download, readDataURL, assetPath } from "../browser-io.js";
 import { useObjectURL } from "../hooks/useLiveLab.js";
 import { RELEASE_VERSION, supportsLocalEngine } from "../runtime-mode.js";
 import { LIVE_ENGINE } from "../live-segmentation.js";
+import { preparedSpecimen } from "../prepared-specimens.js";
 
 export const BOUNDARY_BUILD = `peer-v${RELEASE_VERSION}`;
 const API = "http://127.0.0.1:4174";
@@ -42,6 +43,7 @@ const presets = {
     exclude_border: true,
   },
 };
+presets.dark = { ...presets.bright, preset: "dark", gamma: 1 };
 const hash = async (blob) =>
   Array.from(
     new Uint8Array(
@@ -76,6 +78,7 @@ export default function CellSegmentation({
   idPrefix = "",
 }) {
   const local = supportsLocalEngine(window.location);
+  const prepared = preparedSpecimen(workspaceImage?.id);
   const [source, setSource] = useState(() =>
       workspaceImage
         ? {
@@ -93,7 +96,9 @@ export default function CellSegmentation({
           }
         : null,
     ),
-    [parameters, setParameters] = useState({ ...presets.interiors }),
+    [parameters, setParameters] = useState(() => ({
+      ...(presets[prepared?.analysisPreset] || presets.interiors),
+    })),
     [result, setResult] = useState(null),
     [view, setView] = useState("overlay"),
     [opacity, setOpacity] = useState(0.8),
@@ -483,9 +488,16 @@ export default function CellSegmentation({
               Stained walls / light cell interiors
             </option>
             <option value="bright">Bright compact objects / nuclei</option>
+            <option value="dark">Dark objects on a light background</option>
           </select>
         </label>
       </div>
+      {prepared && (
+        <p className="fine">
+          Starting settings for this slide. Review candidate boundaries against
+          the source image.
+        </p>
+      )}
       <details>
         <summary>Watershed parameters and physical scale</summary>
         <div className="tracking-fields">

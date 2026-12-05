@@ -485,6 +485,8 @@ export default function App() {
           active={active === "specimens"}
           onUpload={chooseImage}
           onExample={wb.openExample}
+          onPrepared={wb.openPrepared}
+          busy={model.loading}
         />
         <MeasurementGuidance active={active === "protocol"} />
         {(liveVisited || active === "live") && (

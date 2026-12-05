@@ -2,6 +2,8 @@
 
 **A closer look at life.**
 
+Open the Library’s **Prepared slides** to explore ten credited microscopy fields in Workspace. Each field has source and licensing details plus a guided observation. See [the prepared specimen catalog and methods](docs/PREPARED_SPECIMENS.md).
+
 **v0.2.0 — Experimental Research Preview (prerelease).** Peer is an open-source bioimage informatics workbench by Erin J Moore, developed with AI assistance for scientific education, independent research and computational biology experimentation. **Biological segmentation and tracking have not been scientifically validated.** This is not a clinical instrument.
 
 > **Live Lab:** choose **Segment → Live sampling → Start Segment & Track** to outline candidate regions and follow them across browser camera samples. Pause and select **Save run to Library**. Captured stills and finished recordings are saved automatically in this browser. See [operation and methods](docs/LIVE_SEGMENTATION.md).

@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "vite --host 127.0.0.1 --port 4173 --strictPort",
-    "test": "node --test src/core.test.mjs src/session.test.mjs src/drafts.test.mjs src/record-view.test.mjs src/markdown.test.mjs",
+    "test": "node --test src/core.test.mjs src/session.test.mjs src/drafts.test.mjs src/record-view.test.mjs src/markdown.test.mjs src/prepared-specimens.test.mjs",
     "test:browser": "node tests/phase1a-browser.cjs",
     "test:react-browser": "node tests/react-browser.cjs",
     "test:phase1c-browser": "node tests/phase1c-browser.cjs",

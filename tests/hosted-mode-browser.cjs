@@ -45,6 +45,7 @@ const fs = require("node:fs/promises"),
                 ".css": "text/css",
                 ".json": "application/json",
                 ".png": "image/png",
+                ".jpg": "image/jpeg",
                 ".svg": "image/svg+xml",
                 ".ttf": "font/ttf",
                 ".md": "text/plain",
@@ -233,6 +234,69 @@ const fs = require("node:fs/promises"),
       result.passed.push(
         `${mount}: local fonts, Creative Display isolation, drawing history, Library persistence and PNG and feedback downloads`,
       );
+      if (mount !== "/") {
+        const catalog = JSON.parse(
+          await fs.readFile(
+            path.join(dist, "assets/prepared-specimens.json"),
+            "utf8",
+          ),
+        );
+        for (const specimen of catalog.specimens) {
+          await page.locator('[data-view="specimens"]').click();
+          const button = page.getByRole("button", {
+            name: `Open ${specimen.name} in Workspace`,
+            exact: true,
+          });
+          await button.scrollIntoViewIfNeeded();
+          await button.locator("img").evaluate((image) => image.decode());
+          await button.click();
+          await page.waitForURL("**/#/workspace");
+          assert.equal(
+            await page.locator("#image-title").innerText(),
+            specimen.name,
+          );
+          assert.equal(
+            await page.locator("#image-canvas").getAttribute("width"),
+            String(specimen.width),
+          );
+          assert.equal(
+            await page.locator("#image-canvas").getAttribute("height"),
+            String(specimen.height),
+          );
+          assert.equal(
+            await page.locator("#observation-rows [data-remove]").count(),
+            0,
+          );
+          assert.equal(
+            await page.locator(".prepared-scale-bar").isVisible(),
+            Boolean(specimen.scaleBar),
+          );
+        }
+        await page.getByText("Specimen notes", { exact: true }).click();
+        await page.getByText("Guided observation", { exact: true }).waitFor();
+        const sessionDownload = page.waitForEvent("download");
+        await page.locator("#save-session").click();
+        const stemSession = JSON.parse(
+          await fs.readFile(await (await sessionDownload).path(), "utf8"),
+        );
+        assert.equal(stemSession.scale, 1400 / 192);
+        assert.equal(stemSession.reference.reference_distance_px, 192);
+        assert.equal(stemSession.image.source_integrity, "PINNED_PREPARED");
+        assert.match(stemSession.image.source, /Jon Houseman and Matthew Ford/);
+        await page.screenshot({
+          path: path.join(output, "prepared-stem-workspace.png"),
+        });
+        await page.locator('[data-view="specimens"]').click();
+        await page
+          .getByRole("heading", { name: "Prepared slides" })
+          .scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: path.join(output, "prepared-specimens.png"),
+        });
+        result.passed.push(
+          "Prepared slides: ten same-origin images open in Workspace with correct rasters; source calibration and attribution survive JSON export",
+        );
+      }
       await context.close();
     }
     assert.deepEqual(result.pageErrors, []);

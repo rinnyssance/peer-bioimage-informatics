@@ -1,0 +1,415 @@
+{
+  "version": 1,
+  "specimens": [
+    {
+      "id": "prepared-onion-epidermis",
+      "name": "Onion epidermis",
+      "scientificName": "Allium cepa",
+      "organismGroup": "Flowering plant",
+      "tissue": "Bulb epidermis",
+      "modality": "Light microscopy",
+      "stain": null,
+      "magnification": null,
+      "structures": [
+        "Cell-wall outlines",
+        "Elongated epidermal cells",
+        "Stained nuclear regions"
+      ],
+      "investigation": {
+        "question": "Are neighboring complete cells similar in length?",
+        "activity": "Measure comparable cell-wall spans in original pixels and record endpoints. Separate complete cells from those clipped at the frame edge.",
+        "reading": "Plant cells",
+        "url": "https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells"
+      },
+      "path": "assets/prepared/onion-epidermis.jpg",
+      "width": 1024,
+      "height": 768,
+      "sha256": "f1f2734fc28c270562570c9b9d6e57fe5adaf6603a643c92d3e94986f177d4b5",
+      "source": {
+        "title": "Onion epidermis high power.jpg",
+        "author": "Mccloughlin",
+        "url": "https://commons.wikimedia.org/wiki/File:Onion_epidermis_high_power.jpg",
+        "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/6/66/Onion_epidermis_high_power.jpg",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "width": 1024,
+        "height": 768,
+        "sha256": "f1f2734fc28c270562570c9b9d6e57fe5adaf6603a643c92d3e94986f177d4b5",
+        "changes": "Source file unchanged."
+      },
+      "scaleBar": null,
+      "annotations": null,
+      "analysisPreset": "interiors"
+    },
+    {
+      "id": "prepared-cheek-epithelium",
+      "name": "Human cheek epithelial cells",
+      "scientificName": "Homo sapiens",
+      "organismGroup": "Mammal",
+      "tissue": "Buccal squamous epithelium",
+      "modality": "Light microscopy",
+      "stain": null,
+      "magnification": null,
+      "structures": [
+        "Flattened epithelial cells",
+        "Candidate nuclei",
+        "Overlapping cell edges"
+      ],
+      "investigation": {
+        "question": "How do visible nuclei compare with the overall size of their cells?",
+        "activity": "Record paired line measurements for intact, clearly resolved cells. Keep nuclear and whole-cell measurements distinct and exclude ambiguous overlaps.",
+        "reading": "Epithelial tissue",
+        "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/4-2-epithelial-tissue"
+      },
+      "path": "assets/prepared/cheek-epithelium.jpg",
+      "width": 1699,
+      "height": 2265,
+      "sha256": "36f8b43b6747c2dd9d1ab2780dc24c21a6894d846871383b2dd4d49fca8144da",
+      "source": {
+        "title": "Microscopic Image of Human Cheek Cells.jpg",
+        "author": "Aholderfield",
+        "url": "https://commons.wikimedia.org/wiki/File:Microscopic_Image_of_Human_Cheek_Cells.jpg",
+        "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/b/b0/Microscopic_Image_of_Human_Cheek_Cells.jpg",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "width": 3024,
+        "height": 4032,
+        "sha256": "7274f3ce7c59848b4ab1cb97419b080d5626e1980464d1531683374894b54842",
+        "changes": "Downsampled and re-encoded for the browser analysis size limit; no crop."
+      },
+      "scaleBar": null,
+      "annotations": null,
+      "analysisPreset": "dark"
+    },
+    {
+      "id": "prepared-peripheral-blood",
+      "name": "Human peripheral blood smear",
+      "scientificName": "Homo sapiens",
+      "organismGroup": "Mammal",
+      "tissue": "Peripheral blood",
+      "modality": "Light microscopy",
+      "stain": null,
+      "magnification": null,
+      "structures": [
+        "Erythrocytes",
+        "Leukocytes",
+        "Platelet-sized structures"
+      ],
+      "investigation": {
+        "question": "How does apparent shape vary among clearly separated objects in this field?",
+        "activity": "Compare visually reviewed shapes in one field. Keep ambiguous objects unclassified and distinguish a field-level observation from a blood differential.",
+        "reading": "Formed elements of blood",
+        "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/18-introduction"
+      },
+      "path": "assets/prepared/peripheral-blood.jpg",
+      "width": 2348,
+      "height": 1368,
+      "sha256": "2dc8af613eb0d2bc0dc615e8b9e50a6f572c867629041b4aafd28873c31c8da1",
+      "source": {
+        "title": "Peripheral blood smear.jpg",
+        "author": "Microrao",
+        "url": "https://commons.wikimedia.org/wiki/File:Peripheral_blood_smear.jpg",
+        "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c7/Peripheral_blood_smear.jpg",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "width": 2348,
+        "height": 1368,
+        "sha256": "2dc8af613eb0d2bc0dc615e8b9e50a6f572c867629041b4aafd28873c31c8da1",
+        "changes": "Source file unchanged."
+      },
+      "scaleBar": null,
+      "annotations": null,
+      "analysisPreset": "dark"
+    },
+    {
+      "id": "prepared-leaf-stomata",
+      "name": "Leaf epidermis and stomata",
+      "scientificName": null,
+      "organismGroup": "Flowering plant",
+      "tissue": "Leaf epidermis",
+      "modality": "Brightfield light microscopy",
+      "stain": "Unstained",
+      "magnification": null,
+      "structures": [
+        "Stomatal pores",
+        "Paired guard cells",
+        "Epidermal cell boundaries"
+      ],
+      "investigation": {
+        "question": "Are the visible stomata evenly spaced across this field?",
+        "activity": "Count manually reviewed pores within comparable regions of the same pixel area. Treat a pore and its two guard cells as one stomatal complex.",
+        "reading": "Leaves",
+        "url": "https://openstax.org/books/biology-2e/pages/30-4-leaves"
+      },
+      "path": "assets/prepared/leaf-stomata.jpg",
+      "width": 2191,
+      "height": 1756,
+      "sha256": "2c2ebd7255ae22f53f12aeab5c328c02ad935e8107edf971a176624b87590c03",
+      "source": {
+        "title": "Leaf epithelium, stomata and guard cells.jpg",
+        "author": "Emilio Ermini",
+        "url": "https://commons.wikimedia.org/wiki/File:Leaf_epithelium%2C_stomata_and_guard_cells.jpg",
+        "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/2/20/Leaf_epithelium%2C_stomata_and_guard_cells.jpg",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "width": 3594,
+        "height": 2881,
+        "sha256": "b2d8a1aec20c7fe56bf38602d4a5af31a0b337d6e20045847eb1e302821545e7",
+        "changes": "Downsampled and re-encoded for the browser analysis size limit; no crop."
+      },
+      "scaleBar": null,
+      "annotations": null,
+      "analysisPreset": "interiors"
+    },
+    {
+      "id": "prepared-onion-root-tip",
+      "name": "Onion root tip and mitosis",
+      "scientificName": "Allium cepa",
+      "organismGroup": "Flowering plant",
+      "tissue": "Root meristem",
+      "modality": "Light microscopy",
+      "stain": null,
+      "magnification": "20× lens (source description)",
+      "structures": [
+        "Meristematic cells",
+        "Nuclear or chromosome patterns",
+        "Cell walls"
+      ],
+      "investigation": {
+        "question": "What fraction of evaluable cells shows visible evidence of mitosis?",
+        "activity": "Define which cells have resolvable nuclear detail before counting. Keep ambiguous cells separate and report your denominator alongside any fraction.",
+        "reading": "The cell cycle",
+        "url": "https://openstax.org/books/biology-2e/pages/10-2-the-cell-cycle"
+      },
+      "path": "assets/prepared/onion-root-tip.jpg",
+      "width": 1024,
+      "height": 768,
+      "sha256": "d4615cdc800626d5efbcba7df13bd72231cf8b3d1ad62a9d894ae0cecb555b34",
+      "source": {
+        "title": "Onion skin mitosis 20x magnification - uafcde.jpg",
+        "author": "UAF Center for Distance Education",
+        "url": "https://commons.wikimedia.org/wiki/File:Onion_skin_mitosis_20x_magnification_-_uafcde.jpg",
+        "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/e/ef/Onion_skin_mitosis_20x_magnification_-_uafcde.jpg",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+        "width": 1024,
+        "height": 768,
+        "sha256": "d4615cdc800626d5efbcba7df13bd72231cf8b3d1ad62a9d894ae0cecb555b34",
+        "changes": "Source file unchanged."
+      },
+      "scaleBar": null,
+      "annotations": null,
+      "analysisPreset": "dark"
+    },
+    {
+      "id": "prepared-bacterial-morphology",
+      "name": "Bacterial morphology",
+      "scientificName": "Bacillus subtilis",
+      "organismGroup": "Bacterium",
+      "tissue": "Gram-stained bacterial field",
+      "modality": "Light microscopy",
+      "stain": "Gram stain",
+      "magnification": null,
+      "structures": [
+        "Rod-like profiles",
+        "Chains or adjoining cells",
+        "Unresolved boundaries"
+      ],
+      "investigation": {
+        "question": "How often can individual outlines be separated from adjoining structures?",
+        "activity": "Compare resolvable individual profiles with chains. Record uncertain boundaries separately and use the credited specimen identity as source metadata.",
+        "reading": "Prokaryotic cell morphology",
+        "url": "https://openstax.org/books/microbiology/pages/3-3-unique-characteristics-of-prokaryotic-cells"
+      },
+      "path": "assets/prepared/bacterial-morphology.jpg",
+      "width": 2468,
+      "height": 1559,
+      "sha256": "025c3a90cbe5059969c775e1b057f1eb39dd38add3338cd63d0090e0f2d27708",
+      "source": {
+        "title": "Bacillus subtilis 2.jpg",
+        "author": "Dr Graham Beards",
+        "url": "https://commons.wikimedia.org/wiki/File:Bacillus_subtilis_2.jpg",
+        "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/5/52/Bacillus_subtilis_2.jpg",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "width": 2834,
+        "height": 1791,
+        "sha256": "08029c5bc3909014e46715027a0edab7ba190ec1d2c87ad88ac3df3d9ed6f142",
+        "changes": "Downsampled and re-encoded for the browser analysis size limit; no crop."
+      },
+      "scaleBar": null,
+      "annotations": null,
+      "analysisPreset": "dark"
+    },
+    {
+      "id": "prepared-paramecium",
+      "name": "Paramecium",
+      "scientificName": "Paramecium caudatum",
+      "organismGroup": "Ciliate protist",
+      "tissue": "Whole organism",
+      "modality": "Light microscopy",
+      "stain": null,
+      "magnification": null,
+      "structures": [
+        "Organism outline",
+        "Long and short body axes",
+        "Visible internal detail"
+      ],
+      "investigation": {
+        "question": "How does body length compare with maximum width in this field?",
+        "activity": "Measure perpendicular body spans in the same field and record which organism and endpoints were used. A single image provides no motion timing.",
+        "reading": "Characteristics of protists",
+        "url": "https://openstax.org/books/biology-2e/pages/23-2-characteristics-of-protists"
+      },
+      "path": "assets/prepared/paramecium.jpg",
+      "width": 2265,
+      "height": 1699,
+      "sha256": "d2025858951df67f6a8f3f958b2c94154ff1db7712e52b22c19d28aff2efc0b9",
+      "source": {
+        "title": "Paramécium caudátum.jpg",
+        "author": "MTadey",
+        "url": "https://commons.wikimedia.org/wiki/File:Param%C3%A9cium_caud%C3%A1tum.jpg",
+        "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/8/86/Param%C3%A9cium_caud%C3%A1tum.jpg",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "width": 3264,
+        "height": 2448,
+        "sha256": "081f249f762f6ee9d0d3b2f2ae764eb5d68d9a1da23420f76e9340b301541911",
+        "changes": "Downsampled and re-encoded for the browser analysis size limit; no crop."
+      },
+      "scaleBar": null,
+      "annotations": null,
+      "analysisPreset": "dark"
+    },
+    {
+      "id": "prepared-skeletal-muscle",
+      "name": "Skeletal muscle tissue",
+      "scientificName": null,
+      "organismGroup": "Animal tissue",
+      "tissue": "Teased skeletal muscle fibers",
+      "modality": "Light microscopy",
+      "stain": null,
+      "magnification": "200× (source description)",
+      "structures": [
+        "Fiber profiles",
+        "Fiber alignment",
+        "Possible striation patterns"
+      ],
+      "investigation": {
+        "question": "Are adjacent fiber profiles aligned in the same direction?",
+        "activity": "Compare orientations of clearly resolved fibers. Record banding separately from fiber counts and consider section orientation before comparing widths.",
+        "reading": "Types of tissues",
+        "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/4-1-types-of-tissues"
+      },
+      "path": "assets/prepared/skeletal-muscle.jpg",
+      "width": 2613,
+      "height": 1473,
+      "sha256": "0e9b9dae5dcd463f87a58752a607f85cc98f5b9855f05f17df761c12e7288584",
+      "source": {
+        "title": "Muscle Tissue Skeletal Muscle Fibers (40153601630).jpg",
+        "author": "Berkshire Community College Bioscience Image Library",
+        "url": "https://commons.wikimedia.org/wiki/File:Muscle_Tissue_Skeletal_Muscle_Fibers_%2840153601630%29.jpg",
+        "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a6/Muscle_Tissue_Skeletal_Muscle_Fibers_%2840153601630%29.jpg",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "width": 3264,
+        "height": 1840,
+        "sha256": "21451e387f583533fe50fb80a5a7c0e18f00b59e67a75e3cf738bf9ab0b20acc",
+        "changes": "Downsampled and re-encoded for the browser analysis size limit; no crop."
+      },
+      "scaleBar": null,
+      "annotations": null,
+      "analysisPreset": "dark"
+    },
+    {
+      "id": "prepared-pollen",
+      "name": "Pollen grains",
+      "scientificName": null,
+      "organismGroup": "Flowering plant",
+      "tissue": "Pollen grains of unidentified origin",
+      "modality": "Darkfield light microscopy",
+      "stain": null,
+      "magnification": null,
+      "structures": [
+        "Grain outlines",
+        "Isolated grains",
+        "Partial or overlapping grains"
+      ],
+      "investigation": {
+        "question": "Do isolated grains vary in apparent outline or aspect ratio?",
+        "activity": "Compare outlines of whole, focused grains using the same viewing settings. Mark clipped or overlapping objects and avoid treating appearance as species identification.",
+        "reading": "Angiosperms and pollen",
+        "url": "https://openstax.org/books/biology-2e/pages/26-3-angiosperms"
+      },
+      "path": "assets/prepared/pollen.jpg",
+      "width": 2271,
+      "height": 1073,
+      "sha256": "ae9d7f5554386bbe92b040da031e05b8810a610c6684c300faba60ff6260b685",
+      "source": {
+        "title": "Pollen - Dark-field microscopy.jpg",
+        "author": "Juan Carlos Fonseca Mata",
+        "url": "https://commons.wikimedia.org/wiki/File:Pollen_-_Dark-field_microscopy.jpg",
+        "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/2/24/Pollen_-_Dark-field_microscopy.jpg",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "width": 2271,
+        "height": 1073,
+        "sha256": "ae9d7f5554386bbe92b040da031e05b8810a610c6684c300faba60ff6260b685",
+        "changes": "Source file unchanged."
+      },
+      "scaleBar": null,
+      "annotations": null,
+      "analysisPreset": "bright"
+    },
+    {
+      "id": "prepared-plant-stem",
+      "name": "Plant stem cross-section",
+      "scientificName": "Zea mays",
+      "organismGroup": "Flowering plant",
+      "tissue": "Maize stem cross-section",
+      "modality": "Light microscopy",
+      "stain": null,
+      "magnification": null,
+      "structures": [
+        "Vascular bundles",
+        "Ground tissue",
+        "Stem perimeter"
+      ],
+      "investigation": {
+        "question": "Are visible vascular bundles spaced similarly near the edge and center?",
+        "activity": "Compare consistently sized fields within the section. Review candidate bundles visually and keep the illustrated scale bar outside any segmentation count.",
+        "reading": "Stems and vascular tissue",
+        "url": "https://openstax.org/books/biology-2e/pages/30-2-stems"
+      },
+      "path": "assets/prepared/plant-stem.jpg",
+      "width": 1417,
+      "height": 1347,
+      "sha256": "88958d121293308c5550494afc989386e8369b1125f710246392364a3e0a2e87",
+      "source": {
+        "title": "Zea Mays stem.jpg",
+        "author": "Jon Houseman and Matthew Ford",
+        "url": "https://commons.wikimedia.org/wiki/File:Zea_Mays_stem.jpg",
+        "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/7/70/Zea_Mays_stem.jpg",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "width": 1417,
+        "height": 1347,
+        "sha256": "88958d121293308c5550494afc989386e8369b1125f710246392364a3e0a2e87",
+        "changes": "Source file unchanged. The credited upstream file already includes color, brightness and background adjustments."
+      },
+      "scaleBar": {
+        "lengthUm": 1400,
+        "start": [
+          1182.5,
+          1280
+        ],
+        "end": [
+          1374.5,
+          1280
+        ]
+      },
+      "annotations": null,
+      "analysisPreset": "dark"
+    }
+  ]
+}

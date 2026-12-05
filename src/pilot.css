@@ -266,6 +266,105 @@ td.mono {
 .pilot-analysis-sketch {
   margin-block: 0 16px;
 }
+
+.prepared-slides {
+  margin-block: 0 24px;
+}
+.prepared-slides > h2,
+.prepared-slides > p {
+  margin-block: 0 9px;
+}
+.prepared-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(236px, 100%), 1fr));
+  gap: 12px;
+}
+.prepared-card {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 6px;
+}
+.prepared-card h3,
+.prepared-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.prepared-card .prepared-thumbnail {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  background: var(--stage);
+  padding: 0;
+  overflow: hidden;
+}
+.prepared-thumbnail img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.prepared-card .prepared-credit {
+  margin-top: 4px;
+}
+.prepared-figure-credit {
+  display: block;
+}
+.prepared-figure-credit a {
+  color: inherit;
+}
+.prepared-study {
+  margin-top: 10px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.prepared-study summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.prepared-study dt {
+  font-weight: 600;
+}
+.prepared-study dd {
+  margin: 0 0 5px;
+}
+.prepared-objective {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 0.75rem;
+}
+.prepared-objective select {
+  padding: 4px;
+}
+.canvas-surface {
+  position: relative;
+}
+.prepared-scale-bar {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  pointer-events: none;
+  padding: 4px 6px;
+  border-radius: 4px;
+  color: #fff;
+  background: #1c1d1be8;
+  font:
+    12px "Spline Sans Mono",
+    monospace;
+}
+.prepared-scale-rule {
+  display: block;
+  height: 6px;
+  border: 1px solid currentColor;
+  border-top: 0;
+}
 .lab-workspace-body[data-sketch="open"] {
   grid-template-columns: minmax(0, 1fr) minmax(300px, 37%);
 }

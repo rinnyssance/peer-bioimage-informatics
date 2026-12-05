@@ -2,6 +2,10 @@ import React, { useEffect, useRef, useState } from "react";
 import { observationOrigin } from "../core.js";
 import { number } from "../browser-io.js";
 import { Icon } from "./InterfaceElements.jsx";
+import {
+  preparedSpecimen,
+  hasPreparedCalibration,
+} from "../prepared-specimens.js";
 
 export default function WorkflowRail({
   wb,
@@ -82,6 +86,8 @@ export default function WorkflowRail({
 
 function ActiveImage({ model }) {
   const { image, scale } = model;
+  const prepared = preparedSpecimen(image?.id);
+  const sourceScale = hasPreparedCalibration(prepared, scale, model.reference);
   const thumb = useRef(null);
   useEffect(() => {
     if (!model.bitmap) return;
@@ -104,7 +110,11 @@ function ActiveImage({ model }) {
       <div className="panel-heading">
         <h2>Active image</h2>
         <span className="badge" id="mode-badge">
-          {image?.example ? "PUBLIC EXAMPLE" : "YOUR IMAGE"}
+          {image?.example
+            ? "PUBLIC EXAMPLE"
+            : prepared
+              ? "PREPARED SLIDE"
+              : "YOUR IMAGE"}
         </span>
       </div>
       <div className="active-image-card">
@@ -127,18 +137,59 @@ function ActiveImage({ model }) {
           <p>
             {image?.example
               ? "AI-prepared line example"
-              : "Local image · user-supplied source"}
+              : prepared
+                ? prepared.modality
+                : "Local image · user-supplied source"}
           </p>
         </div>
       </div>
       <p id="specimen-description" className="fine">
-        {image?.example
-          ? "Jason Moffat · CellProfiler ExampleHuman · CC0. Nuclei, not whole cells."
-          : "Retain the original image and record its source in your observation notes."}
+        {prepared ? (
+          <>
+            {prepared.source.author} ·{" "}
+            <a href={prepared.source.url}>Image source</a> ·{" "}
+            <a href={prepared.source.licenseUrl}>{prepared.source.license}</a>
+          </>
+        ) : image?.example ? (
+          "Jason Moffat · CellProfiler ExampleHuman · CC0. Nuclei, not whole cells."
+        ) : (
+          "Retain the original image and record its source in your observation notes."
+        )}
       </p>
       <p id="calibration-status" className="fine">
         {scale ? `${number(scale, 6)} µm/px` : "Pixels only"}
+        {prepared &&
+          ` · ${sourceScale ? "Verified source bar" : scale ? "User-calibrated" : "Uncalibrated"}`}
       </p>
+      {prepared && scale && (
+        <p className="fine">
+          Raster span · {number(image.raster.width * scale, 1)} ×{" "}
+          {number(image.raster.height * scale, 1)} µm
+        </p>
+      )}
+      {prepared && (
+        <details className="prepared-study">
+          <summary>Specimen notes</summary>
+          <dl>
+            <dt>Tissue or object</dt>
+            <dd>{prepared.tissue}</dd>
+            <dt>Optical magnification</dt>
+            <dd>{prepared.magnification || "Not documented"}</dd>
+            <dt>Stain</dt>
+            <dd>{prepared.stain || "Not documented"}</dd>
+            <dt>Structures to look for</dt>
+            <dd>{prepared.structures.join(", ")}</dd>
+          </dl>
+          <h3>Guided observation</h3>
+          <p>{prepared.investigation.question}</p>
+          <p>{prepared.investigation.activity}</p>
+          <p>
+            <a href={prepared.investigation.url}>
+              {prepared.investigation.reading}
+            </a>
+          </p>
+        </details>
+      )}
       <div className="image-evidence">
         <p>
           {model.rows.length} line records ·{" "}

@@ -2,6 +2,7 @@ import { LIMITS, EXAMPLE_IDENTITY } from './session-limits.js';
 import { observationOrigin, validateDimensions, validateSession } from './core.js';
 import { validateDraft } from './drafts.js';
 import { validateDisplayRecipe } from './display-recipe.js';
+import { preparedSpecimen, preparedImageSource } from './prepared-specimens.js';
 
 const SHA256 = /^[a-f0-9]{64}$/;
 export const sessionByteLength = text => new TextEncoder().encode(text).byteLength;
@@ -49,8 +50,15 @@ export async function inspectImage(info, decodeRaster, { requireDigests = false,
   if (info.encoded_sha256 !== undefined && info.encoded_sha256 !== encodedSha) {
     throw new Error('Encoded image content does not match its saved SHA-256.');
   }
+  const prepared = preparedSpecimen(info.id);
+  if (prepared && prepared.sha256 !== encodedSha) {
+    throw new Error('The prepared specimen does not match its pinned image content.');
+  }
   const decoded = await decodeRaster(info.src);
   const dimensions = validateDimensions(decoded);
+  if (prepared && (dimensions.width !== prepared.width || dimensions.height !== prepared.height)) {
+    throw new Error('The prepared specimen does not match its documented raster dimensions.');
+  }
   if (!(decoded.rgba instanceof Uint8Array || decoded.rgba instanceof Uint8ClampedArray) ||
       decoded.rgba.byteLength !== dimensions.width * dimensions.height * 4) {
     throw new Error('Decoder did not return the complete original-size RGBA raster.');
@@ -64,11 +72,12 @@ export async function inspectImage(info, decodeRaster, { requireDigests = false,
   if (claimsExample && (!matchesExample || info.sha256 !== EXAMPLE_IDENTITY.originalSha256 || info.source !== EXAMPLE_IDENTITY.source)) {
     throw new Error('The claimed built-in example does not match its pinned image content and source.');
   }
-  const sourceStatus = claimsExample ? 'PINNED_EXAMPLE' : legacy || info.source_integrity === 'LEGACY_UNVERIFIED' ? 'LEGACY_UNVERIFIED' : 'USER_SUPPLIED';
+  const sourceStatus = claimsExample ? 'PINNED_EXAMPLE' : prepared ? 'PINNED_PREPARED' : legacy || info.source_integrity === 'LEGACY_UNVERIFIED' ? 'LEGACY_UNVERIFIED' : 'USER_SUPPLIED';
   return {
     bitmap: decoded.bitmap,
     image: {
       ...info,
+      ...(prepared && { name: prepared.name, source: preparedImageSource(prepared) }),
       example: claimsExample && matchesExample,
       encoded_sha256: encodedSha,
       raster: { ...dimensions, sha256: rasterSha, format: 'RGBA8_BROWSER_DECODED' },
