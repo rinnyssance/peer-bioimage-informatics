@@ -330,6 +330,36 @@ const fs = require("node:fs/promises"),
         await page.locator("#live-video").evaluate((video) => video.srcObject),
         null,
       );
+      await page.locator('[data-view="specimens"]').click();
+      const recordingCard = page.locator(".library-card").filter({
+        has: page.getByRole("button", { name: "Play recording", exact: true }),
+      });
+      const playTile = recordingCard.getByRole("button", {
+        name: "Play recording",
+        exact: true,
+      });
+      await playTile.locator("img").evaluate((image) => image.decode());
+      assert.equal(
+        await playTile.locator("img").evaluate((image) => image.naturalWidth),
+        360,
+      );
+      assert.equal(await recordingCard.locator("button:visible").count(), 1);
+      await playTile.press("Enter");
+      const savedRecording = page.getByRole("dialog", {
+        name: "Saved recording",
+      });
+      await savedRecording.locator("video").evaluate((video) => {
+        window.__libraryPlayer = video;
+      });
+      await page.waitForFunction(() => window.__libraryPlayer.currentTime > 0);
+      assert.equal(new URL(page.url()).hash, "#/specimens");
+      await page.keyboard.press("Escape");
+      await savedRecording.waitFor({ state: "hidden" });
+      assert.equal(
+        await page.evaluate(() => window.__libraryPlayer.paused),
+        true,
+      );
+      mark(prefix + ": Library recording thumbnail, autoplay and cleanup");
       await page.locator('[data-view="workspace"]').click();
       await page.locator("#pixel-size").fill("0.5");
       await page.locator("#apply-pixel-size").click();

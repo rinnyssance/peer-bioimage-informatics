@@ -4,6 +4,7 @@ import React, { useRef } from "react";
 export function Icon({ name, size = 20, ...props }) {
   const paths = {
     camera: "M3 6h12v12H3z M15 10l6-4v12l-6-4z M7 3h5",
+    play: "M8 5 19 12 8 19z",
     workspace: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
     records: "M5 3h12l3 3v15H5z M8 8h6 M8 12h8 M8 16h6",
     dataset: "M3 4h18v16H3z M3 9h18 M8 9v11 M14 9v11",

@@ -728,6 +728,7 @@
 }
 
 .library-card .library-image-tile {
+  position: relative;
   width: 100%;
   display: grid;
   place-items: center;
@@ -743,6 +744,19 @@
   height: 100%;
   min-height: 0;
   object-fit: contain;
+}
+
+.library-play-badge {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #f2ebdd;
+  border-radius: 50%;
+  background: #1c1d1be8;
+  color: #f2ebdd;
+  pointer-events: none;
 }
 
 .library-card-actions {
@@ -772,6 +786,7 @@
   display: contents;
 }
 .library-more summary {
+  grid-column: 2;
   justify-self: end;
   display: grid;
   place-items: center;

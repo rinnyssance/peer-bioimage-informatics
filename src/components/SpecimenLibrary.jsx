@@ -9,6 +9,7 @@ import {
   saveSpecimen,
 } from "../specimen-library.js";
 import { LabDialog, CandidateAnalysis, CandidateTable } from "./LabUI.jsx";
+import { Icon } from "./InterfaceElements.jsx";
 import { useObjectURL } from "../hooks/useLiveLab.js";
 import { instanceCSV } from "../live-segmentation.js";
 import { imageBytes } from "../session.js";
@@ -44,6 +45,8 @@ function ImagePreview({ item, blob, onClose }) {
 function SavedAsset({ asset, onClose, onUseRecording }) {
   const { item, blob, run } = asset;
   const url = useObjectURL(item.kind === "recording" ? blob : null);
+  const player = useRef(null);
+  const [playbackError, setPlaybackError] = useState(false);
   const [sample, setSample] = useState(() =>
     Math.max(0, (run?.frames?.length || 1) - 1),
   );
@@ -52,6 +55,10 @@ function SavedAsset({ asset, onClose, onUseRecording }) {
   const frameSource =
     frame?.source_png || frame?.original_png || run?.source?.original_encoded;
   const cells = frame?.result?.cells || run?.result?.cells || [];
+  useEffect(() => {
+    const video = player.current;
+    return () => video?.pause();
+  }, [url]);
   return (
     <LabDialog
       title={item.kind === "recording" ? "Saved recording" : "Saved analysis"}
@@ -62,12 +69,22 @@ function SavedAsset({ asset, onClose, onUseRecording }) {
       {url && (
         <>
           <video
+            ref={player}
             className="library-asset-preview"
             src={url}
             controls
+            autoPlay
             playsInline
             preload="metadata"
+            aria-label={item.name}
+            onError={() => setPlaybackError(true)}
           />
+          {playbackError && (
+            <p role="alert">
+              This browser could not play the saved recording. You can download
+              it from the card’s menu.
+            </p>
+          )}
           <button
             onClick={() =>
               onUseRecording(
@@ -144,8 +161,8 @@ function SavedAsset({ asset, onClose, onUseRecording }) {
 
 function thumbnail(bitmap) {
   const canvas = document.createElement("canvas");
-  const width = bitmap.naturalWidth ?? bitmap.width;
-  const height = bitmap.naturalHeight ?? bitmap.height;
+  const width = bitmap.videoWidth ?? bitmap.naturalWidth ?? bitmap.width;
+  const height = bitmap.videoHeight ?? bitmap.naturalHeight ?? bitmap.height;
   const ratio = Math.min(360 / width, 240 / height, 1);
   canvas.width = Math.max(1, Math.round(width * ratio));
   canvas.height = Math.max(1, Math.round(height * ratio));
@@ -153,51 +170,88 @@ function thumbnail(bitmap) {
   return canvas.toDataURL("image/png");
 }
 
-function LibraryImageTile({ item, active, disabled, onPreview }) {
+async function recordingThumbnail(blob, signal) {
+  const video = document.createElement("video");
+  video.preload = "auto";
+  video.muted = true;
+  video.playsInline = true;
+  const url = URL.createObjectURL(blob);
+  let timeout;
+  try {
+    await new Promise((resolve, reject) => {
+      video.onloadeddata = resolve;
+      video.onerror = reject;
+      signal.addEventListener("abort", reject, { once: true });
+      timeout = setTimeout(reject, 6000);
+      video.src = url;
+    });
+    return thumbnail(video);
+  } finally {
+    clearTimeout(timeout);
+    video.onloadeddata = video.onerror = null;
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+function LibraryMediaTile({ item, active, disabled, onPreview }) {
   const tile = useRef(null);
-  const [captureThumbnail, setCaptureThumbnail] = useState(null);
+  const [generated, setGenerated] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
-  const source = item.thumbnail || captureThumbnail;
+  const source = item.thumbnail || generated;
+  const isRecording = item.kind === "recording";
   useEffect(() => {
-    if (!active || source || unavailable || item.kind !== "capture") return;
-    let cancelled = false;
+    if (!active || source || unavailable || !item.kind) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     const observer = new IntersectionObserver(
       async ([entry]) => {
         if (!entry.isIntersecting) return;
         observer.disconnect();
         try {
           const blob = await getSpecimen(item.id);
-          if (cancelled) return;
-          const bitmap = await createImageBitmap(blob);
-          try {
-            if (!cancelled) setCaptureThumbnail(thumbnail(bitmap));
-          } finally {
-            bitmap.close();
+          if (signal.aborted) return;
+          if (isRecording) {
+            const frame = await recordingThumbnail(blob, signal);
+            if (!signal.aborted) setGenerated(frame);
+          } else {
+            const bitmap = await createImageBitmap(blob);
+            try {
+              if (!signal.aborted) setGenerated(thumbnail(bitmap));
+            } finally {
+              bitmap.close();
+            }
           }
         } catch {
-          if (!cancelled) setUnavailable(true);
+          if (!signal.aborted) setUnavailable(true);
         }
       },
       { rootMargin: "100px" },
     );
     observer.observe(tile.current);
     return () => {
-      cancelled = true;
+      controller.abort();
       observer.disconnect();
     };
-  }, [active, source, unavailable, item.id, item.kind]);
+  }, [active, source, unavailable, item.id, item.kind, isRecording]);
   return (
     <button
       ref={tile}
       className="library-image-tile"
-      aria-label="Preview image"
+      aria-label={isRecording ? "Play recording" : "Preview image"}
       disabled={disabled}
       onClick={onPreview}
     >
       {source ? (
         <img src={source} alt={`Thumbnail of ${item.name}`} loading="lazy" />
-      ) : (
+      ) : !isRecording ? (
         <span>{unavailable ? "Open image preview" : "Preview image"}</span>
+      ) : null}
+      {isRecording && (
+        <span className="library-play-badge" aria-hidden="true">
+          <Icon name="play" size={16} />
+        </span>
       )}
     </button>
   );
@@ -221,11 +275,16 @@ export default function SpecimenLibrary({
   const [renaming, setRenaming] = useState(null);
   const [replaceSaved, setReplaceSaved] = useState(false);
   const form = useRef(null);
+  const libraryVisible = useRef(active);
+  libraryVisible.current = active;
   const image = wb.model.image;
   const current = opened?.sourceHash === image?.encoded_sha256 ? opened : null;
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      setAsset(null);
+      return;
+    }
     let cancelled = false;
     listSpecimens().then(
       (entries) => {
@@ -322,7 +381,7 @@ export default function SpecimenLibrary({
       );
     }
     if (item.kind === "recording") {
-      setAsset({ item, blob });
+      if (libraryVisible.current) setAsset({ item, blob });
       return;
     }
     return blob
@@ -383,7 +442,7 @@ export default function SpecimenLibrary({
           </form>
         </LabDialog>
       )}
-      {asset && (
+      {active && asset && (
         <SavedAsset
           key={asset.item.id}
           asset={asset}
@@ -474,13 +533,19 @@ export default function SpecimenLibrary({
         <div className="library-cards">
           {matches.map((item) => (
             <article key={item.id} className="panel library-card">
-              {(!item.kind || item.kind === "capture") && (
-                <LibraryImageTile
+              {(!item.kind ||
+                item.kind === "capture" ||
+                item.kind === "recording") && (
+                <LibraryMediaTile
                   item={item}
                   active={active}
                   disabled={busy}
                   onPreview={() =>
-                    useSaved(item, (blob) => previewItem(item, blob))
+                    useSaved(item, (blob) =>
+                      item.kind === "recording"
+                        ? openItem(item, blob)
+                        : previewItem(item, blob),
+                    )
                   }
                 />
               )}
@@ -496,22 +561,22 @@ export default function SpecimenLibrary({
               )}
               {item.notes && <p>{item.notes}</p>}
               <div className="library-card-actions">
-                <button
-                  className="library-open"
-                  disabled={busy}
-                  onClick={() =>
-                    useSaved(item, (session) => openItem(item, session))
-                  }
-                >
-                  {item.kind === "sketch"
-                    ? "Open sketch"
-                    : item.kind === "recording"
-                      ? "Play recording"
+                {item.kind !== "recording" && (
+                  <button
+                    className="library-open"
+                    disabled={busy}
+                    onClick={() =>
+                      useSaved(item, (session) => openItem(item, session))
+                    }
+                  >
+                    {item.kind === "sketch"
+                      ? "Open sketch"
                       : item.kind?.endsWith("segmentation") ||
                           item.kind === "tracking"
                         ? "Open analysis"
                         : "Open specimen"}
-                </button>
+                  </button>
+                )}
                 <details className="library-more" name="library-actions">
                   <summary aria-label={`More actions for ${item.name}`}>
                     <span aria-hidden="true">⋯</span>
