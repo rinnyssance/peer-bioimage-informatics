@@ -1,5 +1,22 @@
 import { checkDimensions, runWorkflow } from "./workflows.js";
 import { imageBytes, sha256 } from "../session.js";
+import { measureObjects, OBJECT_LIMIT, OBJECT_METHOD_VERSION } from "./objects.js";
+import { applyObjectEdit, EDIT_LIMIT, encodeLabels, replayEdits } from "./object-edits.js";
+
+let inspection;
+
+function objectSnapshot(state) {
+  const objects = measureObjects(state.labels, inspection.channel, inspection.dimensions,
+    inspection.calibration, state.review);
+  const labels = state.labels.slice();
+  return { objects, labels };
+}
+
+function messageWithObjects(message, state, transfer = []) {
+  const result = objectSnapshot(state);
+  self.postMessage({ ...message, details: { ...result, editCount: inspection.edits.length } },
+    [...transfer, result.labels.buffer]);
+}
 
 function preview(name, data, kind, width, height) {
   const scale = Math.min(1, 512 / Math.max(width, height));
@@ -32,7 +49,7 @@ function preview(name, data, kind, width, height) {
   return { name, width: w, height: h, rgba };
 }
 
-self.onmessage = async ({ data: { image, config, calibration } }) => {
+async function execute({ image, config, calibration }) {
   try {
     checkDimensions(image.raster);
     const bytes = imageBytes(image.src);
@@ -59,12 +76,65 @@ self.onmessage = async ({ data: { image, config, calibration } }) => {
       throw new Error("Calibration belongs to a different acquisition.");
     const { width, height } = raster;
     const views = [];
+    let automatic, channel;
     const report = runWorkflow({ width, height, rgba: raster.data }, config, {
       calibration,
+      inspectObjects: (filtered, original) => {
+        if (filtered.count <= OBJECT_LIMIT) {
+          automatic = filtered;
+          channel = original;
+        }
+      },
       inspect: (name, data, kind) => views.push(preview(name, data, kind, width, height)),
     });
-    self.postMessage({ report, views }, views.map((view) => view.rgba.buffer));
+    const transfer = views.map((view) => view.rgba.buffer);
+    if (automatic) {
+      const dimensions = { width, height };
+      inspection = {
+        automatic, channel, dimensions, calibration, connectivity: config.connectivity, edits: [],
+        state: replayEdits(automatic.pixels, automatic.count, [], dimensions, config.connectivity),
+      };
+      messageWithObjects({ type: "result", report, views }, inspection.state, transfer);
+    } else {
+      self.postMessage({ type: "result", report, views, detailLimit: OBJECT_LIMIT }, transfer);
+    }
   } catch (error) {
-    self.postMessage({ error: error.message });
+    self.postMessage({ type: "result", error: error.message });
+  }
+}
+
+self.onmessage = ({ data }) => {
+  if (data.type === "run") {
+    inspection = null;
+    void execute(data);
+    return;
+  }
+  try {
+    if (!inspection) throw new Error("Wait for the current image analysis to finish.");
+    const { automatic, state, edits, dimensions, connectivity } = inspection;
+    if (data.type === "export-labels") {
+      self.postMessage({
+        type: "label-export", object_measurement_method: OBJECT_METHOD_VERSION, width: dimensions.width, height: dimensions.height,
+        encoding: "base64, uint32 little-endian, row-major, 0 = background",
+        automatic: encodeLabels(automatic.pixels), corrected: encodeLabels(state.labels), edits,
+      });
+      return;
+    }
+    let next, journal;
+    if (data.type === "edit") {
+      if (edits.length >= EDIT_LIMIT) throw new Error("Export and start a new run to make more corrections.");
+      next = applyObjectEdit(state, data.edit, dimensions, connectivity);
+      journal = [...edits, data.edit];
+    } else if (data.type === "undo") {
+      if (!edits.length) throw new Error("There are no corrections to undo.");
+      journal = edits.slice(0, -1);
+      next = replayEdits(automatic.pixels, automatic.count, journal, dimensions, connectivity);
+    } else throw new Error("Unsupported object analysis request.");
+    const result = objectSnapshot(next);
+    inspection = { ...inspection, state: next, edits: journal };
+    self.postMessage({ type: "objects", details: { ...result, editCount: journal.length } },
+      [result.labels.buffer]);
+  } catch (error) {
+    self.postMessage({ type: "object-error", error: error.message });
   }
 };

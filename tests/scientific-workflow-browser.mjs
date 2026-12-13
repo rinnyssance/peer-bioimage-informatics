@@ -61,6 +61,43 @@ try {
   assert.equal(report.calibration.raster_sha256, report.source.raster.sha256);
   await panel.getByLabel("Compare with original").selectOption("Eroded mask");
   await panel.getByRole("img", { name: "Eroded mask" }).waitFor();
+  await panel.getByText("Quantitative object review", { exact: true }).click();
+  const review = panel.getByRole("region", { name: "Object measurements and corrections" });
+  const overlay = review.getByRole("img", { name: "Interactive object overlay" });
+  const rowButton = (id) => review.getByRole("button", { name: "Object " + String(id).padStart(3, "0"), exact: true });
+  await overlay.click({ position: { x: 7, y: 7 } });
+  assert.equal(await rowButton(1).getAttribute("aria-pressed"), "true");
+  await rowButton(1).click();
+  await review.getByRole("button", { name: "Mark uncertain" }).click();
+  await review.getByRole("button", { name: "Clear uncertainty flag" }).waitFor();
+  await review.getByRole("button", { name: "Exclude from statistics" }).click();
+  await review.getByRole("button", { name: "Include in statistics" }).waitFor();
+  await review.getByText("Statistics and filters", { exact: true }).click();
+  await review.getByText("0 objects in the statistical sample.", { exact: false }).waitFor();
+  await review.getByRole("button", { name: "Undo last correction" }).click();
+  await review.getByText("1 objects in the statistical sample.", { exact: false }).waitFor();
+  await review.getByLabel("Annotation tool").selectOption("split");
+  await overlay.click({ position: { x: 8, y: 1 } });
+  await overlay.click({ position: { x: 8, y: 14 } });
+  await review.getByRole("button", { name: "Apply split with line" }).click();
+  await rowButton(2).waitFor();
+  await rowButton(2).click();
+  assert.equal(await rowButton(2).getAttribute("aria-pressed"), "true");
+  const labelDownload = page.waitForEvent("download");
+  await review.getByRole("button", { name: "Export original and corrected labels" }).click();
+  const labelExport = JSON.parse(await readFile(await (await labelDownload).path(), "utf8"));
+  assert.equal(labelExport.raster_sha256, report.source.raster.sha256);
+  assert.equal(labelExport.edits.at(-1).type, "split");
+  assert.notEqual(labelExport.automatic, labelExport.corrected);
+  assert.equal(Buffer.from(labelExport.automatic, "base64").readUInt32LE((6 * 16 + 6) * 4), 1);
+  assert.equal(Buffer.from(labelExport.corrected, "base64").readUInt32LE((6 * 16 + 9) * 4), 2);
+  const csvDownload = page.waitForEvent("download");
+  await review.getByRole("button", { name: "Export object CSV" }).click();
+  const csv = await readFile(await (await csvDownload).path(), "utf8");
+  assert.match(csv, /"area_um2"/);
+  assert.match(csv, /"nearest_neighbor_um"/);
+  assert.match(csv, /"excluded"/);
+  assert.equal(csv.split("\r\n").length, 3);
   await panel.getByRole("button", { name: "Close workflow" }).click();
   assert.equal(await panel.count(), 0);
   assert.equal(await page.getByRole("button", { name: "Scientific workflow", exact: true }).evaluate((button) =>
@@ -78,7 +115,7 @@ try {
     await panel.getByRole("button", { name: "Close workflow" }).click();
   }
   assert.deepEqual(faults, []);
-  console.log("Scientific workflow UI, acquisition hashes, anisotropic area, methods download and all ten prepared rasters passed.");
+  console.log("Scientific workflow UI, acquisition hashes, anisotropic area, linked object review, edits, undo, exports and all ten prepared rasters passed.");
 } finally {
   await browser?.close();
   await new Promise((resolve, reject) => server.httpServer.close((error) => error ? reject(error) : resolve()));

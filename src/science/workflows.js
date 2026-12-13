@@ -106,7 +106,7 @@ export function checkSettings(config) {
   return Object.fromEntries(Object.keys(SETTINGS).map((key) => [key, config[key]]));
 }
 
-export function runWorkflow(image, input, { calibration = null, inspect = () => {} } = {}) {
+export function runWorkflow(image, input, { calibration = null, inspect = () => {}, inspectObjects = () => {} } = {}) {
   const config = checkSettings(input);
   checkDimensions(image);
   const { width, height, rgba } = image;
@@ -155,6 +155,7 @@ export function runWorkflow(image, input, { calibration = null, inspect = () => 
   const filtered = run("filter", labels, {
     minArea: config.minArea, maxArea: config.maxArea, excludeEdge: config.excludeEdge,
   }, "Candidate labels", "labels");
+  inspectObjects(filtered, original);
   run("outline", filtered.pixels, {}, "Candidate outlines", "binary");
   const objectMask = Uint8Array.from(filtered.pixels, (label) => Number(label > 0));
   inspect("Candidate mask", objectMask, "binary");

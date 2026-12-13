@@ -21,3 +21,13 @@ Chapter 2 implements a nuclear-periphery fluorescence workflow. Peer adapts its 
 ## Methods export
 
 **Export methods and results JSON** records the source identifiers and checksums, decoded grid, known modality (prepared images), software and component versions, resolved parameters, processing time stamp, calibration and summary measurements. The Phase 1 report is a methods record. Full-resolution mask files, full session restoration and independent reference data will use the later session schema. Side-by-side images are bounded nearest-neighbor previews and can omit thin structures.
+
+## Object review and quantitative measurements
+
+Open **Quantitative object review** under a completed run. Select a candidate in the overlay or select its table row. The overlay supports zoom and pan for close inspection; table buttons support keyboard selection. Candidate IDs identify labels within a run. The original automatic map stays available while corrections operate on a second map.
+
+Choose a polygon to add or redraw an object, or use a two-point line to split a selected object. A split must leave two connected parts using the run’s topology. Merge keeps the selected ID, while splits and additions allocate a new ID. Polygon edits preserve other object labels and reject overlaps. Undo replays earlier corrections against the original labels. Review labels and exclusion flags are researcher inputs, and neither changes the source image. Export corrections before closing the workflow or starting another run.
+
+Detailed measurements are calculated from the corrected label map on the native raster, using original-channel digital numbers. In the boundary-band preset the original Phase 1 summary describes the union band; the object table describes the labeled interiors. CSV exports include source identity, individual values, and statistical inclusion. The separate labels JSON preserves the original and corrected maps as base64-encoded little-endian unsigned 32-bit values in row-major order; zero is background. It records the correction journal and processing setup. This is a label export, with full analysis-session import and restoration planned separately.
+
+The statistical panel supports inclusive filters on several measured features at once. An unavailable feature value falls outside a configured filter. Exclusion flags and filter rules affect statistics while leaving the object table and labels available for review. The worker supports detailed review for up to 2,000 candidates. For denser fields, increase the minimum candidate area or use a more appropriate segmentation setup. The underlying Phase 1 previews remain available.

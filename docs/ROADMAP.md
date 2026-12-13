@@ -5,7 +5,7 @@
 | Phase | Status |
 | --- | --- |
 | 1. Foundation | Implemented in the experimental Workspace workflow. Synthetic and browser checks cover the supported paths. Biological validation remains an open task. |
-| 2. Quantitative analysis | Partial foundations from existing candidate tables and the new label map. Per-object features, manual corrections and synchronized scientific-workflow rows remain planned. |
+| 2. Quantitative analysis | Implemented experimental per-object geometry, intensity, texture and spatial measurements, two-way overlay/table selection, analyst corrections with undo, and statistical filtering and plots. Independent biological validation and persistent analysis sessions are Phase 3 work. |
 | 3. Validation and reproducibility | Methods JSON and source integrity are available. Reference annotation, full sessions, benchmarks, notebook and exact scientific mask exports remain planned. |
 | 4. Dynamic analysis | Existing experimental live tracking remains available. Expanded association, trajectory measures and interactive MSD remain planned. |
 | 5. Experimental intelligence | Ten teaching fields and prior exploratory settings are available. Independently validated specimen profiles, classification and clustering remain planned. |

@@ -5,6 +5,7 @@ import { checkDimensions, checkSettings, SETTINGS, WORKFLOWS } from "../science/
 import { preparedSpecimen } from "../prepared-specimens.js";
 import { assetPath, download, number } from "../browser-io.js";
 import { RELEASE_VERSION } from "../runtime-mode.js";
+import ScientificObjects from "./ScientificObjects.jsx";
 
 function RasterPreview({ view }) {
   const canvas = useRef(null);
@@ -29,9 +30,9 @@ const methodOptions = {
   verified_metadata: "Verified image metadata",
 };
 
-function CalibrationControls({ entry, update, workspaceScale }) {
+function CalibrationControls({ entry, update, workspaceScale, disabled }) {
   return (
-    <fieldset>
+    <fieldset disabled={disabled}>
       <legend>Calibration</legend>
       <label>Scale source
         <select value={entry.mode} onChange={(event) => update("mode", event.target.value)}>
@@ -67,9 +68,14 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
   const [entry, setEntry] = useState(entryDefaults);
   const [result, setResult] = useState(null);
   const [selectedView, setSelectedView] = useState("Candidate labels");
+  const [revision, setRevision] = useState(0);
+  const [objectBusy, setObjectBusy] = useState(false);
+  const [objectError, setObjectError] = useState("");
+  const objectWorker = useRef(null);
   const heading = useRef(null);
   useEffect(() => heading.current.focus(), []);
-  const setup = useMemo(() => {
+  const pinnedSetup = result?.revision === revision && result.details?.editCount ? result.setup : null;
+  const proposedSetup = useMemo(() => {
     try {
       checkDimensions(image.raster);
       const settings = checkSettings(config);
@@ -89,34 +95,66 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
       return { error: error.message };
     }
   }, [image, config, entry, scale, reference]);
+  const setup = pinnedSetup ?? proposedSetup;
 
   useEffect(() => {
+    setObjectBusy(false);
+    setObjectError("");
     if (setup.error) return;
     let worker;
     const timer = setTimeout(() => {
       try {
         worker = new WorkflowWorker();
+        objectWorker.current = worker;
         worker.onmessage = ({ data }) => {
-          setResult({ setup, ...data, timestamp: new Date().toISOString() });
-          worker.terminate();
+          if (data.type === "result") {
+            setResult({ setup, revision, ...data, timestamp: new Date().toISOString() });
+            if (!data.details) worker.terminate();
+            return;
+          }
+          setObjectBusy(false);
+          if (data.type === "objects") {
+            setResult((previous) => ({ ...previous, details: data.details }));
+          } else if (data.type === "object-error") {
+            setObjectError(data.error);
+          } else if (data.type === "label-export") {
+            const { type, ...payload } = data;
+            const content = {
+              schema: "peer-object-labels", version: 1, image_id: image.id,
+              raster_sha256: image.raster.sha256, config: setup.config, calibration: setup.calibration,
+              ...payload,
+            };
+            download(JSON.stringify(content), "peer-object-labels.json", "application/json");
+          }
         };
         worker.onerror = () => {
-          setResult({ setup, error: "The analysis worker stopped. Try a smaller image or reopen the workflow." });
+          const message = "The analysis worker stopped. Try a smaller image or reopen the workflow.";
+          setObjectBusy(false);
+          setResult({ setup, revision, error: message });
           worker.terminate();
         };
-        worker.postMessage({ image, ...setup });
+        worker.postMessage({ type: "run", image, ...setup });
       } catch (error) {
         worker?.terminate();
-        setResult({ setup, error: error.message });
+        setResult({ setup, revision, error: error.message });
       }
     }, 250);
     return () => {
       clearTimeout(timer);
       worker?.terminate();
+      objectWorker.current = null;
     };
-  }, [image, setup]);
+  }, [image, setup, revision]);
 
-  const current = result?.setup === setup ? result : null;
+  function sendObjectCommand(command) {
+    if (!objectWorker.current || objectBusy) return;
+    setObjectError("");
+    setObjectBusy(true);
+    objectWorker.current.postMessage(command);
+  }
+
+  const current = result?.setup === setup && result.revision === revision ? result : null;
+  const locked = objectBusy || (current?.details?.editCount ?? 0) > 0;
   const report = current?.report;
   const views = current?.views ?? [];
   const selected = views.find((view) => view.name === selectedView) ??
@@ -125,10 +163,10 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
   function field(key) {
     const setting = SETTINGS[key];
     if (setting.type === "boolean") return (
-      <label key={key}><input type="checkbox" checked={config[key]} onChange={(e) => update(key, e.target.checked)} /> {setting.label}</label>
+      <label key={key}><input type="checkbox" disabled={locked} checked={config[key]} onChange={(e) => update(key, e.target.checked)} /> {setting.label}</label>
     );
     if (setting.type === "choice") return (
-      <label key={key}>{setting.label}<select aria-label={setting.label} value={config[key]} onChange={(e) => {
+      <label key={key}>{setting.label}<select aria-label={setting.label} disabled={locked} value={config[key]} onChange={(e) => {
         const value = e.target.value;
         if (key === "workflow") {
           setConfig(WORKFLOWS[value]);
@@ -139,7 +177,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
       </select></label>
     );
     return (
-      <label key={key}>{setting.label}<input type="number" min={setting.min} max={setting.max} step={setting.step}
+      <label key={key}>{setting.label}<input type="number" disabled={locked} min={setting.min} max={setting.max} step={setting.step}
         value={config[key]} onChange={(e) => update(key, e.target.value === "" ? "" : e.target.valueAsNumber)} /></label>
     );
   }
@@ -167,7 +205,9 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
     <section className="panel scientific-workflow" aria-labelledby="scientific-workflow-heading">
       <div className="stage-top">
         <h2 id="scientific-workflow-heading" ref={heading} tabIndex={-1}>Scientific workflow</h2>
-        <button onClick={onClose}>Close workflow</button>
+        <button onClick={() => {
+          if (!current?.details?.editCount || window.confirm("Close this run and discard its corrections? Export them first if needed.")) onClose();
+        }}>Close workflow</button>
       </div>
       <div className="scientific-fields">{["workflow", "channel", "threshold", "polarity"].map(field)}</div>
       <p>Inspect candidate structures against the original. Boundary bands are experimental geometric regions around selected masks.</p>
@@ -200,7 +240,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
             {["minArea", "maxArea", "excludeEdge"].map(field)}
           </div>
         </fieldset>
-        <CalibrationControls entry={entry} workspaceScale={scale} update={(key, value) =>
+        <CalibrationControls entry={entry} workspaceScale={scale} disabled={locked} update={(key, value) =>
           setEntry((previous) => ({ ...previous, [key]: value }))} />
       </details>
       <p role="status">{setup.error || current?.error || (report
@@ -225,6 +265,22 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
             <div><dt>Image noise proxy</dt><dd>{report.quality.noise_proxy_dn == null ? "—" : number(report.quality.noise_proxy_dn) + " DN"}</dd></div>
           </dl>
           <button onClick={exportReport}>Export methods and results JSON</button>
+          {current.details && (
+            <details className="scientific-object-panel">
+              <summary>Quantitative object review</summary>
+              {current.details.editCount > 0 && <div className="scientific-commands">
+                <p>Processing settings are locked while this run has manual corrections.</p>
+                <button disabled={objectBusy} onClick={() => {
+                  if (window.confirm("Start a new run and discard these corrections? Export them first if needed."))
+                    setRevision((value) => value + 1);
+                }}>Start a new run</button>
+              </div>}
+              <ScientificObjects image={image} details={current.details} timestamp={current.timestamp}
+                calibration={setup.calibration}
+                busy={objectBusy} error={objectError} send={sendObjectCommand} />
+            </details>
+          )}
+          {current.detailLimit && <p>For object measurements and corrections, refine segmentation to at most {current.detailLimit} candidates.</p>}
         </>
       )}
     </section>

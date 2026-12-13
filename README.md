@@ -31,7 +31,7 @@ Open [Peer Web](https://rinnyssance.github.io/peer-bioimage-informatics/). For a
 
 ## Scientific workflow
 
-In Research Workspace, load an image and choose **Scientific workflow**. Run a general candidate analysis or the experimental boundary-band preset. Compare the original with preprocessing, masks, labels and outlines and export the methods JSON. The browser worker verifies the native-resolution raster and supports original images up to 4 MP with a 4096 px side limit. Existing live acquisition and segmentation remain available.
+In Research Workspace, load an image and choose **Scientific workflow**. Run a general candidate analysis or the experimental boundary-band preset. Compare the original with preprocessing, masks, labels and outlines and export the methods JSON. Open **Quantitative object review** to inspect candidate features, correct labels, filter statistics and export measurements plus the original and corrected label maps. The browser worker verifies the native-resolution raster and supports original images up to 4 MP with a 4096 px side limit. Existing live acquisition and segmentation remain available.
 
 See [scientific methods](docs/SCIENTIFIC_METHODS.md), [algorithms](docs/ALGORITHMS.md), [validation](docs/VALIDATION.md), [datasets](docs/DATASETS.md), [references](docs/REFERENCES.md), the [implementation plan](docs/SCIENTIFIC_UPGRADE_PLAN.md), [roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md).
 
