@@ -36,6 +36,7 @@ jobs:
       - run: npx playwright install --with-deps chromium ffmpeg
       - run: npm run test:browser
       - run: npm run test:react-browser
+      - run: npm run test:scientific-browser
       - run: npm run test:phase1c-browser
       - run: npm run test:live-browser
       - run: npm run test:tracking-browser

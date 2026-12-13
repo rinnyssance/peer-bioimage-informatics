@@ -13,6 +13,8 @@ export default function WorkflowRail({
   onMeasure,
   onRecords,
   onSegment,
+  onScientific,
+  scientificTrigger,
 }) {
   const { model } = wb;
   const [step, setStep] = useState("measure");
@@ -77,6 +79,15 @@ export default function WorkflowRail({
         >
           <Icon name="boundary" />
           Segment active image
+        </button>
+        <button
+          ref={scientificTrigger}
+          className="analysis-tool"
+          onClick={onScientific}
+          disabled={!model.image || model.loading}
+        >
+          <Icon name="boundary" />
+          Scientific workflow
         </button>
       </section>
       <ActiveImage model={model} />

@@ -29,6 +29,12 @@ Peer Web is the static hosted application. Peer Local is the same browser applic
 
 Open [Peer Web](https://rinnyssance.github.io/peer-bioimage-informatics/). For a reproducible local installation, use the [v0.2.0 experimental prerelease](https://github.com/rinnyssance/peer-bioimage-informatics/releases/tag/v0.2.0) and its tagged source.
 
+## Scientific workflow
+
+In Research Workspace, load an image and choose **Scientific workflow**. Run a general candidate analysis or the experimental boundary-band preset. Compare the original with preprocessing, masks, labels and outlines and export the methods JSON. The browser worker verifies the native-resolution raster and supports original images up to 4 MP with a 4096 px side limit. Existing live acquisition and segmentation remain available.
+
+See [scientific methods](docs/SCIENTIFIC_METHODS.md), [algorithms](docs/ALGORITHMS.md), [validation](docs/VALIDATION.md), [datasets](docs/DATASETS.md), [references](docs/REFERENCES.md), the [implementation plan](docs/SCIENTIFIC_UPGRADE_PLAN.md), [roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md).
+
 ## Windows quick start
 
 Install Git, Node.js (22.18 verified; supported 20.19+ or 22.12+) and Python **3.12**, then open PowerShell in the directory where you want to keep the project:

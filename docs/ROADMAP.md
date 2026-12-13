@@ -1,6 +1,17 @@
 # Future educational and research direction
 
-This is a roadmap, not a list of implemented features. Current Peer supports manual two-point measurements, physical calibration, traceable records, local sessions, CSV exports and descriptive inspection of credited examples. It does not implement AI segmentation or automated biological feature extraction.
+## Scientific analysis engine checklist
+
+| Phase | Status |
+| --- | --- |
+| 1. Foundation | Implemented in the experimental Workspace workflow. Synthetic and browser checks cover the supported paths. Biological validation remains an open task. |
+| 2. Quantitative analysis | Partial foundations from existing candidate tables and the new label map. Per-object features, manual corrections and synchronized scientific-workflow rows remain planned. |
+| 3. Validation and reproducibility | Methods JSON and source integrity are available. Reference annotation, full sessions, benchmarks, notebook and exact scientific mask exports remain planned. |
+| 4. Dynamic analysis | Existing experimental live tracking remains available. Expanded association, trajectory measures and interactive MSD remain planned. |
+| 5. Experimental intelligence | Ten teaching fields and prior exploratory settings are available. Independently validated specimen profiles, classification and clustering remain planned. |
+| Scope limits | Measured 3D volume from a 2D image and biological identification from an unvalidated mask are unsupported. |
+
+The [implementation plan](SCIENTIFIC_UPGRADE_PLAN.md) maps each phase to the existing code. The [validation record](VALIDATION.md) describes current evidence.
 
 Phase 2A adds browser camera discovery, preview, still capture/measurement transfer and local video recording in Live Lab. Physical microscope compatibility remains device/browser-dependent and must be tested. See [Live Lab](LIVE_LAB.md). Experimental OpenCV contours/tracking and optional local still-frame watershed are now available. Continuous live segmentation, validated organism tracking and time-lapse scheduling remain future work.
 

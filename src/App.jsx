@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, Link } from "react-router-dom";
 import { usePeerWorkbench } from "./hooks/usePeerWorkbench.js";
 import ResearchLayout from "./components/ResearchLayout.jsx";
@@ -36,6 +36,8 @@ import {
 } from "./components/CreativePilot.jsx";
 import { readSketch, useSketch } from "./sketch.js";
 
+const ScientificWorkflow = lazy(() => import("./components/ScientificWorkflow.jsx"));
+
 export default function App() {
   const navigate = useNavigate(),
     { pathname, state: locationState } = useLocation();
@@ -44,6 +46,8 @@ export default function App() {
   const [libraryRecording, setLibraryRecording] = useState(null);
   const [savingSpecimen, setSavingSpecimen] = useState(false);
   const [segmentOpen, setSegmentOpen] = useState(false);
+  const [scientificImage, setScientificImage] = useState(null);
+  const scientificTrigger = useRef(null);
   const [segmentImage, setSegmentImage] = useState(null);
   const [segmentViewport, setSegmentViewport] = useState(null);
   const [segmentResults, setSegmentResults] = useState(null);
@@ -243,6 +247,20 @@ export default function App() {
               </button>
             </div>
           </div>
+          {active === "workspace" && model.image && scientificImage === model.imageLoadId && (
+            <Suspense fallback={<p role="status">Loading scientific workflow…</p>}>
+              <ScientificWorkflow
+                key={scientificImage}
+                image={model.image}
+                scale={model.scale}
+                reference={model.reference}
+                onClose={() => {
+                  setScientificImage(null);
+                  scientificTrigger.current?.focus();
+                }}
+              />
+            </Suspense>
+          )}
           <div className="workspace-grid">
             <SpecimenCanvas
               model={model}
@@ -278,6 +296,8 @@ export default function App() {
               onUpload={chooseImage}
               onMeasure={measure}
               onRecords={() => navigate("/observations")}
+              scientificTrigger={scientificTrigger}
+              onScientific={() => setScientificImage(model.imageLoadId)}
               onSegment={() => {
                 setSegmentImage(model.imageLoadId);
                 setSegmentOpen(true);

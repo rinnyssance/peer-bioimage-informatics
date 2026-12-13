@@ -1,0 +1,232 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import WorkflowWorker from "../science/workflow.worker.js?worker&inline";
+import { axisCalibration } from "../science/calibration.js";
+import { checkDimensions, checkSettings, SETTINGS, WORKFLOWS } from "../science/workflows.js";
+import { preparedSpecimen } from "../prepared-specimens.js";
+import { assetPath, download, number } from "../browser-io.js";
+import { RELEASE_VERSION } from "../runtime-mode.js";
+
+function RasterPreview({ view }) {
+  const canvas = useRef(null);
+  useEffect(() => {
+    if (!view) return;
+    const context = canvas.current.getContext("2d");
+    context.putImageData(new ImageData(view.rgba, view.width, view.height), 0, 0);
+  }, [view]);
+  return view && (
+    <figure>
+      <figcaption>{view.name}</figcaption>
+      <canvas ref={canvas} width={view.width} height={view.height} role="img" aria-label={view.name} />
+    </figure>
+  );
+}
+
+const entryDefaults = { mode: "workspace", x: "", y: "", unit: "um", method: "manual", source: "" };
+const methodOptions = {
+  manual: "Manual pixel spacing",
+  scale_bar: "Known scale bar",
+  stage_micrometer: "Stage micrometer",
+  verified_metadata: "Verified image metadata",
+};
+
+function CalibrationControls({ entry, update, workspaceScale }) {
+  return (
+    <fieldset>
+      <legend>Calibration</legend>
+      <label>Scale source
+        <select value={entry.mode} onChange={(event) => update("mode", event.target.value)}>
+          <option value="workspace">{workspaceScale == null ? "Workspace (pixel units)" : "Workspace (isotropic)"}</option>
+          <option value="pixels">Pixel units</option>
+          <option value="axes">Independent axis spacing</option>
+        </select>
+      </label>
+      {entry.mode === "axes" && (
+        <>
+          <div className="scientific-fields">
+            <label>Horizontal pixel size<input type="number" min="0" step="any" value={entry.x} onChange={(e) => update("x", e.target.value)} /></label>
+            <label>Vertical pixel size<input type="number" min="0" step="any" value={entry.y} onChange={(e) => update("y", e.target.value)} /></label>
+            <label>Units<select value={entry.unit} onChange={(e) => update("unit", e.target.value)}>
+              <option value="um">µm/px</option><option value="nm">nm/px</option>
+            </select></label>
+            <label>Evidence type<select value={entry.method} onChange={(e) => update("method", e.target.value)}>
+              {Object.entries(methodOptions).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select></label>
+          </div>
+          <label>Calibration evidence and microscope configuration
+            <textarea value={entry.source} maxLength={1000} onChange={(e) => update("source", e.target.value)} />
+          </label>
+          <p>For scale bars or a stage micrometer, divide each known physical interval by its measured pixel length along that axis. For verified metadata, enter the recorded spacing for each axis.</p>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+export default function ScientificWorkflow({ image, scale, reference, onClose }) {
+  const [config, setConfig] = useState(WORKFLOWS.objects);
+  const [entry, setEntry] = useState(entryDefaults);
+  const [result, setResult] = useState(null);
+  const [selectedView, setSelectedView] = useState("Candidate labels");
+  const heading = useRef(null);
+  useEffect(() => heading.current.focus(), []);
+  const setup = useMemo(() => {
+    try {
+      checkDimensions(image.raster);
+      const settings = checkSettings(config);
+      const identity = { imageId: image.id, checksum: image.raster.sha256 };
+      let calibration = null;
+      if (entry.mode === "axes") calibration = axisCalibration({
+        ...identity, ...entry, x: entry.x === "" ? NaN : Number(entry.x), y: entry.y === "" ? NaN : Number(entry.y),
+      });
+      if (entry.mode === "workspace" && scale != null) calibration = {
+        ...axisCalibration({ ...identity, x: scale, y: scale, unit: "um", method: "manual",
+          source: reference?.source?.trim() || "Image-specific Workspace calibration" }),
+        method: reference?.method || "reference_line",
+        workspace_reference: reference,
+      };
+      return { config: settings, calibration };
+    } catch (error) {
+      return { error: error.message };
+    }
+  }, [image, config, entry, scale, reference]);
+
+  useEffect(() => {
+    if (setup.error) return;
+    let worker;
+    const timer = setTimeout(() => {
+      try {
+        worker = new WorkflowWorker();
+        worker.onmessage = ({ data }) => {
+          setResult({ setup, ...data, timestamp: new Date().toISOString() });
+          worker.terminate();
+        };
+        worker.onerror = () => {
+          setResult({ setup, error: "The analysis worker stopped. Try a smaller image or reopen the workflow." });
+          worker.terminate();
+        };
+        worker.postMessage({ image, ...setup });
+      } catch (error) {
+        worker?.terminate();
+        setResult({ setup, error: error.message });
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      worker?.terminate();
+    };
+  }, [image, setup]);
+
+  const current = result?.setup === setup ? result : null;
+  const report = current?.report;
+  const views = current?.views ?? [];
+  const selected = views.find((view) => view.name === selectedView) ??
+    views.find((view) => view.name === "Candidate labels");
+  const update = (key, value) => setConfig((previous) => ({ ...previous, [key]: value }));
+  function field(key) {
+    const setting = SETTINGS[key];
+    if (setting.type === "boolean") return (
+      <label key={key}><input type="checkbox" checked={config[key]} onChange={(e) => update(key, e.target.checked)} /> {setting.label}</label>
+    );
+    if (setting.type === "choice") return (
+      <label key={key}>{setting.label}<select aria-label={setting.label} value={config[key]} onChange={(e) => {
+        const value = e.target.value;
+        if (key === "workflow") {
+          setConfig(WORKFLOWS[value]);
+          setSelectedView(value === "rim" ? "Boundary band" : "Candidate labels");
+        } else update(key, key === "connectivity" ? Number(value) : value);
+      }}>
+        {Object.entries(setting.choices).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
+    );
+    return (
+      <label key={key}>{setting.label}<input type="number" min={setting.min} max={setting.max} step={setting.step}
+        value={config[key]} onChange={(e) => update(key, e.target.value === "" ? "" : e.target.valueAsNumber)} /></label>
+    );
+  }
+
+  function exportReport() {
+    const prepared = preparedSpecimen(image.id);
+    const steps = report.steps.map(({ id, version, parameters }) =>
+      id + " v" + version + " " + JSON.stringify(parameters)).join("; ");
+    const document = {
+      schema: "peer-scientific-methods", version: 1, peer_version: RELEASE_VERSION,
+      processed_at: current.timestamp,
+      source: { image_id: image.id, image_name: image.name, encoded_sha256: image.encoded_sha256,
+        raster: image.raster, attribution: image.source ?? null, prepared_specimen: prepared?.id ?? null,
+        imaging_modality: prepared?.modality ?? null },
+      ...report,
+      validation_status: "Experimental; no reference annotations used",
+      methods: "The versioned steps were applied to the verified native-resolution browser RGBA8 raster. " +
+        "Intensity was measured on the selected original channel in decoded digital numbers. " +
+        "Preview resizing is for display. Candidate labels and boundary bands need biological review. " + steps,
+    };
+    download(JSON.stringify(document, null, 2), "peer-scientific-methods.json", "application/json");
+  }
+
+  return (
+    <section className="panel scientific-workflow" aria-labelledby="scientific-workflow-heading">
+      <div className="stage-top">
+        <h2 id="scientific-workflow-heading" ref={heading} tabIndex={-1}>Scientific workflow</h2>
+        <button onClick={onClose}>Close workflow</button>
+      </div>
+      <div className="scientific-fields">{["workflow", "channel", "threshold", "polarity"].map(field)}</div>
+      <p>Inspect candidate structures against the original. Boundary bands are experimental geometric regions around selected masks.</p>
+      <div className="scientific-fields">
+        {config.threshold === "manual" && field("value")}
+        {config.threshold === "adaptive" && ["adaptiveRadius", "offset"].map(field)}
+        {config.workflow === "rim" && field("rimRadius")}
+      </div>
+      <details>
+        <summary>Advanced parameters</summary>
+        <p><a href={assetPath("docs/ALGORITHMS.md")} target="_blank" rel="noopener">Algorithm parameters and limitations</a></p>
+        <fieldset>
+          <legend>Preprocessing</legend>
+          <div className="scientific-fields">
+            {["sigma", "medianRadius", "background"].map(field)}
+            {config.background !== "none" && field("backgroundRadius")}
+            {field("contrast")}
+            {config.contrast === "equalize" && ["tile", "clip"].map(field)}
+            {field("sharpen")}
+            {config.sharpen > 0 && field("sharpenSigma")}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Morphology and object separation</legend>
+          <div className="scientific-fields">
+            {field("morphology")}
+            {config.morphology !== "none" && field("radius")}
+            {["fill", "connectivity", "separation"].map(field)}
+            {config.separation === "watershed" && field("coreFraction")}
+            {["minArea", "maxArea", "excludeEdge"].map(field)}
+          </div>
+        </fieldset>
+        <CalibrationControls entry={entry} workspaceScale={scale} update={(key, value) =>
+          setEntry((previous) => ({ ...previous, [key]: value }))} />
+      </details>
+      <p role="status">{setup.error || current?.error || (report
+        ? report.candidate_count + " candidate regions · " + report.width + " × " + report.height + " px"
+        : "Updating analysis…")}</p>
+      {report && (
+        <>
+          <label>Compare with original
+            <select aria-label="Compare with original" value={selected?.name} onChange={(event) => setSelectedView(event.target.value)}>
+              {views.slice(1).map((view) => <option key={view.name}>{view.name}</option>)}
+            </select>
+          </label>
+          <div className="scientific-comparison">
+            <RasterPreview view={views[0]} />
+            <RasterPreview view={selected} />
+          </div>
+          <dl className="scientific-fields">
+            <div><dt>{report.measurement_region} area</dt><dd>{number(report.area_px2)} px²
+              {report.area_um2 != null && <> · {number(report.area_um2)} µm²</>}</dd></div>
+            <div><dt>Original-channel mean</dt><dd>{report.mean_dn == null ? "—" : number(report.mean_dn) + " DN"}</dd></div>
+            <div><dt>Image focus proxy</dt><dd>{report.quality.laplacian_mean_square_dn2 == null ? "—" : number(report.quality.laplacian_mean_square_dn2) + " DN²"}</dd></div>
+            <div><dt>Image noise proxy</dt><dd>{report.quality.noise_proxy_dn == null ? "—" : number(report.quality.noise_proxy_dn) + " DN"}</dd></div>
+          </dl>
+          <button onClick={exportReport}>Export methods and results JSON</button>
+        </>
+      )}
+    </section>
+  );
+}
