@@ -5,6 +5,7 @@ import App from "./App.jsx";
 import "./style.css";
 import "./live-workspace.css";
 import "./pilot.css";
+import "./precision.css";
 
 // Keep existing shared #workspace links readable after introducing hash routes.
 function normalizeLegacyHash() {

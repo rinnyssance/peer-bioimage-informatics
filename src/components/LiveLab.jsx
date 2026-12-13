@@ -130,7 +130,7 @@ export default function LiveLab({
           entry.state = "failed";
           if (currentMedia.current[kind] === item)
             setMessage(
-              "Library save failed. Use Export to keep a copy or retry. " +
+              "Library save failed. Use Export to keep a copy or retry. Check available browser storage. " +
                 error.message,
             );
         },
@@ -414,7 +414,7 @@ export default function LiveLab({
                       : "Start a camera to observe"}
                   </strong>
                   <span>
-                    No microscope connection or physical scale is assumed.
+                    Connect your microscope camera, select it and choose Start camera. Allow access, focus the specimen, then capture a still or record. Check Library after capture.
                   </span>
                 </div>
               )}
@@ -747,7 +747,7 @@ export default function LiveLab({
                       )}
                     </>
                   ) : (
-                    <p className="empty">No still captured.</p>
+                    <p className="empty">Start a camera and choose Capture still frame after the preview comes into focus.</p>
                   )}
                 </article>
                 <article>
@@ -777,7 +777,7 @@ export default function LiveLab({
                       </div>
                     </>
                   ) : (
-                    <p className="empty">No recorded clip.</p>
+                    <p className="empty">Start a camera and record a clip. Stop recording to review it here.</p>
                   )}
                 </article>
               </div>

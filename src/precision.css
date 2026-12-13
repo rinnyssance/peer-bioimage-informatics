@@ -1,0 +1,291 @@
+/* Shared instrument surfaces. Existing component aliases inherit these values. */
+:root {
+  --paper: #eef1f3;
+  --workspace: #e5eaee;
+  --white: #ffffff;
+  --raised: #f5f7fa;
+  --ink: #152433;
+  --muted: #495b6c;
+  --line: #c6cfd8;
+  --control-edge: #788695;
+  --copper: #934500;
+  --copper-light: #ffead6;
+  --orange: #e58a2b;
+  --hover: #f0a340;
+  --cyan: #006775;
+  --violet: #534ec1;
+  --success: #216941;
+  --warning: #854900;
+  --error: #a13131;
+  --stage: #222a34;
+}
+body.dark {
+  --paper: #0a0f14;
+  --workspace: #0d1117;
+  --white: #161d26;
+  --raised: #1c2530;
+  --ink: #e8eef5;
+  --muted: #96a3b3;
+  --line: #2d3845;
+  --control-edge: #65788b;
+  --copper: var(--orange);
+  --copper-light: #38291d;
+  --cyan: #5cc8d7;
+  --violet: #a6abff;
+  --success: #4faf7c;
+  --warning: #d89b2b;
+  --error: #f18b8b;
+  --stage: #0d1117;
+}
+body,
+body.dark {
+  --blue: var(--raised);
+  --sage: var(--raised);
+  --slate-blue: var(--cyan);
+  --logo: var(--ink);
+  font:
+    15px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+}
+body :is(h1, h2, h3, .brand strong, .brand span) {
+  font-family: Inter, system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+body .brand strong {
+  font-size: 30px;
+  letter-spacing: -0.055em;
+}
+body .brand span {
+  font-size: 13px;
+  color: var(--muted);
+}
+body .workspace-heading h1,
+body h1 {
+  font-size: 24px;
+}
+body .panel h2,
+body h2 {
+  font-size: 17px;
+}
+.botanical-border {
+  display: none;
+}
+body .panel,
+body .masthead,
+body .instrument-footer {
+  background: var(--white);
+  border-color: var(--line);
+  box-shadow: none;
+}
+body .panel,
+body .masthead nav a,
+body :is(button, .button, input, textarea, select) {
+  border-radius: 5px;
+}
+body :is(button, .button, .theme-button),
+body.dark .theme-button {
+  background: var(--raised);
+  border-color: var(--line);
+  color: var(--ink);
+}
+body
+  :is(
+    input:not([type="range"], [type="checkbox"], [type="radio"]),
+    select,
+    textarea
+  ) {
+  color: var(--ink);
+  background: var(--workspace);
+  border-color: var(--control-edge);
+}
+body :is(button, .button, .theme-button):enabled:hover,
+body .button:hover,
+body.dark .theme-button:hover {
+  background: var(--copper-light);
+  color: var(--ink);
+  border-color: var(--copper);
+}
+body button.primary,
+body.dark button.primary,
+body .button.primary {
+  background: var(--orange);
+  color: #15110b;
+  border-color: var(--copper);
+}
+body button.primary:enabled:hover,
+body.dark button.primary:enabled:hover {
+  background: var(--hover);
+  color: #15110b;
+  filter: none;
+}
+body
+  :is(
+    button[aria-current="step"],
+    button[aria-selected="true"],
+    .live-mode-tabs button[aria-pressed="true"],
+    .masthead nav a.active
+  ) {
+  background: var(--copper-light);
+  color: var(--ink);
+  border-bottom: 2px solid var(--copper);
+}
+body :is(th, td, output, input[type="number"], .mono) {
+  font-family: "Spline Sans Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+body table :is(th, td) {
+  font-size: 13px;
+  padding: 8px 10px;
+}
+body table th {
+  color: var(--ink);
+  background: var(--raised);
+}
+body .fine,
+body .image-credit,
+body .release-banner {
+  font-size: 13px;
+  color: var(--muted);
+}
+body #notice:not(:empty) {
+  background: var(--raised);
+  color: var(--ink);
+  border-left: 3px solid var(--cyan);
+}
+body #notice.error:not(:empty) {
+  border-color: var(--error);
+  color: var(--error);
+}
+body :focus-visible {
+  outline: 3px solid var(--cyan) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--white);
+}
+summary {
+  cursor: pointer;
+  padding-block: 5px;
+}
+.first-session {
+  max-width: min(480px, 92vw);
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--control-edge);
+  border-radius: 6px;
+  padding: 22px;
+}
+.first-session::backdrop {
+  background: #050a10aa;
+}
+.first-session form,
+.session-tip,
+.map-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.first-session form {
+  justify-content: space-between;
+}
+.session-tip,
+.map-controls {
+  padding: 8px 12px;
+  font-size: 14px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+}
+.session-tip {
+  margin-bottom: 10px;
+  border-left: 3px solid var(--cyan);
+}
+.session-tip span {
+  flex: 1 1 220px;
+}
+.map-controls select {
+  width: auto;
+}
+.map-controls svg {
+  width: 120px;
+  height: 14px;
+  vertical-align: middle;
+}
+@media (pointer: coarse) {
+  body :is(button, .button, summary, select) {
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.workspace-heading .heading-actions {
+  flex-shrink: 1;
+}
+.workspace-heading:has(.session-tip) {
+  flex-wrap: wrap;
+}
+.heading-actions .session-tip {
+  flex-basis: 100%;
+}
+body {
+  --soft-sage: var(--control-edge);
+}
+body .stage-panel {
+  border-radius: 5px;
+  box-shadow: none;
+}
+.stage-panel .stage-top {
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.stage-top .map-controls {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.stage-top .map-controls select {
+  min-height: 32px;
+  padding: 4px 8px;
+}
+.stage-top .mono,
+.workflow-steps small {
+  font-size: 12px;
+}
+.stage-top .map-controls:has(svg) {
+  flex-basis: 100%;
+}
+#workspace .workspace-heading h1,
+.workspace-shell .brand strong {
+  font-size: 26px;
+}
+.workspace-shell .release-banner {
+  font-size: 13px;
+}
+@media (min-width: 1280px) and (min-height: 720px) {
+  .workspace-shell #workspace:not([hidden]):has(.scientific-workflow) {
+    display: block;
+    overflow: auto;
+  }
+  .workspace-shell
+    #workspace:not([hidden]):has(.scientific-workflow)
+    .workspace-grid {
+    grid-template-rows: auto;
+  }
+}
+
+.lab-empty span {
+  max-width: 42ch;
+  padding-inline: 12px;
+  text-align: center;
+  font-size: 14px;
+}

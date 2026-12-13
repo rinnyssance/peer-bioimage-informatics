@@ -21,6 +21,12 @@ import { trackDiagnostics } from "../live-media.js";
 import { saveLibraryAsset } from "../specimen-library.js";
 import TrajectoryAnalysis from "./TrajectoryAnalysis.jsx";
 
+const initialSettings = {
+  ...DEFAULT_TRACKING,
+  darkObjects: false,
+  minArea: 40,
+  maxArea: 10000,
+};
 const NO_ROWS = Object.freeze([]);
 const LIMIT = { samples: 120, bytes: 64 * 1024 * 1024, rows: 20000 };
 function grayPreview(bytes, width, height) {
@@ -108,12 +114,7 @@ export default function LiveTracking({
   const fileURL = useObjectURL(file),
     replay = useRef(null),
     replayOverlay = useRef(null);
-  const [params, setParams] = useState({
-      ...DEFAULT_TRACKING,
-      darkObjects: false,
-      minArea: 40,
-      maxArea: 10000,
-    }),
+  const [params, setParams] = useState(initialSettings),
     [scale, setScale] = useState(""),
     [reference, setReference] = useState("");
   const [status, setStatus] = useState("idle"),
@@ -690,6 +691,11 @@ export default function LiveTracking({
       )}
       <details>
         <summary>Detection and association settings</summary>
+        <button disabled={locked} onClick={() => setParams(initialSettings)}>
+          Reset detection settings
+        </button>
+        <p>Start with the default range. If debris appears, increase minimum area cautiously. A larger association radius allows longer jumps and increases the risk of linking neighbors.</p>
+        <p>Association links candidates between samples. If paths cross or an ID is lost, pause and check the loss log against the frames. Treat gaps as uncertain and check focus before restarting.</p>
         <div className="tracking-fields">
           {[
             [

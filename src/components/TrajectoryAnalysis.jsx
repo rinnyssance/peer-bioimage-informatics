@@ -141,6 +141,7 @@ export default function TrajectoryAnalysis({ rows, calibration, runId, timingBas
   }
   return <details className="trajectory-analysis" onToggle={(e) => setOpen(e.currentTarget.open)}>
     <summary>Trajectory analysis</summary>
+    <p>Mean squared displacement (MSD) averages squared distances across time intervals. Check time spacing, scale and uncertain IDs before comparing paths.</p>
     <div className="scientific-fields">
       <label>Trajectory source<select value={simulation} onChange={(e) => { setSimulation(e.target.value); setSegmentId(""); }}>
         <option value="">Current tracking run</option>

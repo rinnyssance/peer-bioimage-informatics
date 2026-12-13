@@ -56,7 +56,7 @@ export function CalibrationPanel({
       <p id="active-scale-description">
         {scale
           ? `Active: ${label}. ${reference?.source || "User-supplied scale; source not recorded."}`
-          : "No physical scale assigned to this image."}
+          : "No physical scale yet. Measurements use pixels. Enter the known size of one pixel for this image or calibrate with a reference line. Zoom does not set scale."}
       </p>
       <div className="pixel-size-row">
         <Field

@@ -10,6 +10,16 @@ Open the Library’s **Prepared slides** to explore ten credited microscopy fiel
 
 > **Sunday pilot development:** Creative Lab adds independent display presets. Sketchbook Studio also docks in Workspace, Analysis and Live Lab. Read the [pilot walkthrough and font credits](docs/PILOT.md).
 
+## Quick start
+
+1. In Workspace, choose **Quick start**. Open a PNG or JPEG, connect a camera through Live Lab, or choose **Guide me through onion epidermis**. Press Escape to close the dialog. End guide leaves your work intact.
+2. Inspect a complete structure. With a known reference, use **Calibrate scale**. Otherwise keep pixel units. Choose **Measure a structure** and click two endpoints or enter coordinates in the keyboard form.
+3. Enter your Observer ID, describe the boundary in **Observation note**, and choose **Save measurement**. Review the new row in Measurements.
+4. **Save session** downloads the image and records for **Open session**. **Export all CSV** downloads rows for a spreadsheet. Verify downloads before leaving. Save separate scientific sessions from the scientific workflow.
+5. For optional analysis, open **Scientific workflow**. Settings update the automatic proposals. Compare outlines against the source and review limitations before interpreting counts.
+
+**Intensity display** maps decoded RGB luma to a temporary preview. Choose **Standard view** to return to your display adjustments or **Original image** to hide adjustments and overlays. See [UI guidelines and testing](docs/UI_UX_GUIDELINES.md).
+
 ## Peer Web and Peer Local
 
 | Capability | Peer Web | Peer Local |
@@ -65,10 +75,10 @@ Use the URL Vite prints (default 4173; an existing development process may use 4
 
 ## Actual application screenshots
 
-![Ivory research workspace](docs/screenshots/ivory-workspace.png)
-![Darkroom research workspace](docs/screenshots/darkroom-workspace.png)
+![Ivory research workspace](docs/ui/after-ivory.png)
+![Darkroom research workspace](docs/ui/after-darkroom.png)
 
-These show the credited CC0 ExampleHuman image with clearly labeled AI-prepared visual endpoint estimates; they are not independently collected learner observations.
+Workspace screenshots show [Onion epidermis high power.jpg](https://commons.wikimedia.org/wiki/File:Onion_epidermis_high_power.jpg) by Mccloughlin, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), scaled in the viewer. The Live Lab and watershed images below document the earlier interface.
 
 ![Live Lab in Ivory, camera stopped](docs/screenshots/live-lab-ivory.png)
 ![Live Lab in Darkroom, camera stopped](docs/screenshots/live-lab-darkroom.png)

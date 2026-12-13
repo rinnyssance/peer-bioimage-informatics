@@ -12,6 +12,7 @@ export default function WorkflowRail({
   onUpload,
   onMeasure,
   onRecords,
+  segmentVisible,
   onSegment,
   onScientific,
   scientificTrigger,
@@ -37,6 +38,7 @@ export default function WorkflowRail({
       "Record observation",
       model.rows.some((row) => observationOrigin(row) === "USER_OBSERVATION"),
       onRecords,
+  segmentVisible,
     ],
   ];
   return (
@@ -68,12 +70,13 @@ export default function WorkflowRail({
       </section>
       <section className="panel analysis-tools">
         <h2>Analysis tools</h2>
-        <button className="analysis-tool active" onClick={onMeasure}>
+        <button className={segmentVisible ? "analysis-tool" : "analysis-tool active"} aria-pressed={!segmentVisible} onClick={onMeasure}>
           <Icon name="ruler" />
           Manual measure
         </button>
         <button
-          className="analysis-tool"
+          className={segmentVisible ? "analysis-tool active" : "analysis-tool"}
+          aria-pressed={segmentVisible}
           onClick={onSegment}
           disabled={!model.image || model.loading}
         >
@@ -192,6 +195,7 @@ function ActiveImage({ model }) {
             <dd>{prepared.structures.join(", ")}</dd>
           </dl>
           <h3>Guided observation</h3>
+          <p>Check focus and avoid clipped edges. Treat structures as possibilities. For experimental outlines, open Scientific workflow → Prepared specimen analysis profile and review its target before applying settings.</p>
           <p>{prepared.investigation.question}</p>
           <p>{prepared.investigation.activity}</p>
           <p>

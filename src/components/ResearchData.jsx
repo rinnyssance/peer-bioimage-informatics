@@ -33,7 +33,7 @@ function Metric({ label, value, caption }) {
 function Histogram({ values, unit }) {
   const stats = summarize(values);
   if (!stats.count)
-    return <p className="empty">No valid measurements to plot yet.</p>;
+    return <p className="empty">In Workspace, select two endpoints and save a measurement. Check units and filters if the plot stays empty.</p>;
   const span = stats.max - stats.min || 1,
     bins = 7,
     counts = Array(bins).fill(0);

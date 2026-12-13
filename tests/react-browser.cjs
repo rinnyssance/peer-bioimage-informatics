@@ -214,9 +214,9 @@ const http = require("node:http");
           .color,
       }));
       assert.deepEqual(colors, {
-        background: "rgb(28, 29, 27)",
-        text: "rgb(242, 235, 221)",
-        heading: "rgb(242, 235, 221)",
+        background: "rgb(10, 15, 20)",
+        text: "rgb(232, 238, 245)",
+        heading: "rgb(232, 238, 245)",
       });
       await page.locator("#recover-draft").click();
       assert.equal(

@@ -339,6 +339,17 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
           if (!current?.details?.editCount || window.confirm("Close this run and discard its corrections? Export them first if needed.")) onClose();
         }}>Close workflow</button>
       </div>
+      <p>Find and outline structures. Start with General candidates or a prepared profile. Results update automatically. Compare outlines with the original before interpreting counts.</p>
+      <details>
+        <summary>How to choose settings</summary>
+        <p>Choose the channel with the clearest boundaries. Polarity selects objects lighter or darker than their surroundings. Otsu picks one intensity threshold, adaptive uses local neighborhoods and manual lets you set the cutoff.</p>
+        <p>Adaptive radius sets neighborhood size and offset shifts the cutoff. A wider boundary band includes more pixels around the mask.</p>
+        <p>Gaussian smoothing reduces noise but blurs edges. Median filtering suppresses isolated spots. Larger radii affect wider areas. Background correction estimates uneven lighting over the selected radius.</p>
+        <p>Contrast stretching expands the intensity range. Equalization adjusts contrast within tiles. Clipping limits amplification. Sharpening increases edge contrast at the selected scale and can amplify noise.</p>
+        <p>Morphology refines boundaries. Erosion shrinks regions, dilation expands them, opening removes narrow connections and closing bridges gaps. Radius controls the reach. Filling holes includes enclosed gaps.</p>
+        <p>Eight neighbors joins diagonal pixels. Watershed uses interior markers to split touching objects. Larger distance fractions restrict markers to deeper interiors.</p>
+        <p>Area limits exclude small debris or large merged regions but may also remove real structures. Exclude edge objects to omit clipped shapes. Review corrections before changing settings.</p>
+      </details>
       {profile && <details className="scientific-object-panel">
         <summary>Prepared specimen analysis profile</summary>
         <p>{profile.specimen.name} · {profile.category}</p>
@@ -362,6 +373,12 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
       </div>
       <details>
         <summary>Advanced parameters</summary>
+        <button disabled={locked} onClick={() => {
+          setAppliedProfile(null);
+          changeConfig(WORKFLOWS.objects);
+          setSelectedView("Candidate labels");
+        }}>Reset analysis parameters</button>
+        {locked && <p>Settings are locked during object updates or while corrections exist. Export corrections before starting over.</p>}
         <p><a href={assetPath("docs/ALGORITHMS.md")} target="_blank" rel="noopener">Algorithm parameters and limitations</a></p>
         <fieldset>
           <legend>Preprocessing</legend>
@@ -392,6 +409,9 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
       <p role="status">{setup.error || current?.error || (report
         ? report.candidate_count + " candidate regions · " + report.width + " × " + report.height + " px"
         : "Updating analysis…")}</p>
+      {report && <p>{report.candidate_count === 0
+        ? "No candidates found. Check focus, try the opposite polarity or adjust threshold and area limits."
+        : "Experimental automatic regions may include debris or merged structures. Use Quantitative object review where available. Counts do not establish cell identity."}</p>}
       {objectError && <p role="alert">{objectError}</p>}
       {current?.restored && <p role="status">Session rerun verified both original and corrected label checksums.</p>}
       <div className="scientific-commands">
@@ -444,6 +464,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
           {current.details && (
             <details className="scientific-object-panel">
               <summary>Quantitative object review</summary>
+              <p>Compare each outline with the source. The centroid is the geometric center of the region. Circularity near 1 indicates a round shape. Check calibration before comparing physical areas.</p>
               {current.details.editCount > 0 && <div className="scientific-commands">
                 <p>Processing settings are locked while this run has manual corrections.</p>
                 <button disabled={objectBusy} onClick={() => {

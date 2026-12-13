@@ -3,6 +3,7 @@ export function drawSpecimen(
   ctx,
   {
     bitmap,
+    display = bitmap,
     rows = [],
     points = [],
     zoom = 1,
@@ -17,7 +18,7 @@ export function drawSpecimen(
   ctx.clearRect(0, 0, bitmap.naturalWidth, bitmap.naturalHeight);
   ctx.save();
   ctx.filter = filter;
-  ctx.drawImage(bitmap, 0, 0);
+  ctx.drawImage(display, 0, 0);
   ctx.restore();
   if (split) {
     ctx.save();

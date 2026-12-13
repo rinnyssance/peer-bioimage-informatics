@@ -500,6 +500,11 @@ export default function CellSegmentation({
       )}
       <details>
         <summary>Watershed parameters and physical scale</summary>
+        <button disabled={busy} onClick={() => setParameters({ ...presets[parameters.preset] })}>
+          Reset preset parameters
+        </button>
+        <p>Area limits exclude regions outside the selected range. Increasing the minimum can hide debris and small structures. Smoothing reduces noise but can soften boundaries. Closing bridges small gaps. Larger seed distances can merge close neighbors.</p>
+        <p>Watershed attempts to separate touching regions. Start with the defaults and check for merged neighbors or single structures split into fragments.</p>
         <div className="tracking-fields">
           <label>
             Intensity channel

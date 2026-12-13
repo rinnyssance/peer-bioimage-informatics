@@ -12,7 +12,7 @@ The Creative Lab, Sketchbook, and Export Studio sit alongside Peer's microscopy 
 
 ## Stitch review
 
-The two Diatom-Inspired Design System v2.0.0 files are identical. The pilot uses its Ivory and Darkroom palettes, local typography, compact controls, image-led workspaces and Creative Display labeling.
+The two Diatom-Inspired Design System v2.0.0 files are identical. The original pilot used these palettes. The current Precision Laboratory themes keep local fonts, compact controls, image-led workspaces and Creative Display labeling. See [UI guidelines](UI_UX_GUIDELINES.md).
 
 | Approved screen family | Implemented behavior |
 | --- | --- |

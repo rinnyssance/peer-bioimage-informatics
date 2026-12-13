@@ -202,6 +202,7 @@ export function CreativeLab({
         <div className="pilot-export-grid">
           <section className="panel pilot-card">
             <h2>Scientific files</h2>
+            <p>Save a session to reopen your image and observations. Export CSV to work with rows in a spreadsheet.</p>
             <p>
               Keep the original specimen, measurement provenance and session
               data together.
@@ -275,6 +276,7 @@ export function CreativeLab({
       <div className="pilot-creative-grid">
         <aside className="panel pilot-card">
           <h2>Presets</h2>
+          <p>Compare with the original before sharing. Display effects do not change measured distances.</p>
           <div
             className="pilot-presets"
             role="group"
@@ -363,6 +365,7 @@ export function PilotFeedback() {
     <section className="view pilot-view pilot-feedback">
       <header className="pilot-heading">
         <h1>Pilot Feedback</h1>
+        <p>Omit personal identifiers and confidential specimen details.</p>
       </header>
       <p>Optional. Download your responses and share them if you choose.</p>
       <form

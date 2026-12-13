@@ -742,6 +742,7 @@ export default function LiveSegmentation({
           ? "Peer Local watershed"
           : "Browser masks · tentative region tracking"}
       </p>
+      <p className="fine">Start with a focused preview and choose a preset. Start Segment &amp; Track, then pause to compare outlines with the image. Save the run to Library before resetting.</p>
       <div className="lab-essential">
         <label>
           Specimen starting preset
@@ -1004,6 +1005,12 @@ export default function LiveSegmentation({
           Starting values only. One request at a time; cadence adapts to
           measured latency. Reset to change run parameters.
         </p>
+        <button disabled={locked} onClick={() => {
+          setParams({ ...SPECIMEN_PRESETS[preset].parameters });
+          setRoiText("");
+        }}>Reset preset and region</button>
+        <p>Region of interest (ROI) limits analysis to part of the frame. Enter fractions from the top left or leave blank for the whole image. Smaller processing widths reduce detail. Longer intervals may miss fast movement.</p>
+        <p>Association distance limits jumps between samples. Allowing more missing samples may link different objects. Overlay age and image-change limits help hide stale results.</p>
         <div className="tracking-fields">
           {[
             [

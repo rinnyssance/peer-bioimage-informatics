@@ -582,7 +582,7 @@ export function usePeerWorkbench(onImageOpened) {
           : 'Session exported; newer edits remain unsaved.',
       );
     } catch (error) {
-      announce('Unable to save session: ' + error.message, true);
+      announce('Session download failed. Keep this tab open, check available storage and download permissions, then retry. ' + error.message, true);
     } finally {
       update((current) => ({ ...current, saving: false }));
     }
@@ -671,13 +671,17 @@ export function usePeerWorkbench(onImageOpened) {
       announce('Observation removed from this session.');
     },
     exportObservations: () => {
-      download(
-        csv(latest.current.rows, OBSERVATION_FIELDS),
-        'peer-image-measurements.csv',
-      );
-      announce(
-        'CSV exported with endpoint coordinates, source, observer, and saved units.',
-      );
+      try {
+        download(
+          csv(latest.current.rows, OBSERVATION_FIELDS),
+          'peer-image-measurements.csv',
+        );
+        announce(
+          'CSV exported with endpoint coordinates, source, observer, and saved units.',
+        );
+      } catch {
+        announce('CSV download failed. Keep this tab open, check download permissions and retry.', true);
+      }
     },
     openExample: () =>
       load(async () => {
@@ -704,9 +708,9 @@ export function usePeerWorkbench(onImageOpened) {
     openImage: (file, sourceNote) =>
       load(async () => {
         if (!['image/png', 'image/jpeg'].includes(file.type))
-          throw new Error('Choose a PNG or JPEG image.');
+          throw new Error('Choose a PNG or JPEG image. Convert a copy and keep the original for reference.');
         if (file.size > LIMITS.uploadBytes)
-          throw new Error('Choose an image no larger than 20 MB.');
+          throw new Error('Choose an image no larger than 20 MB. Try a cropped copy and verify its scale.');
         const inspected = await inspectImage(
           {
             id: 'local-pending',

@@ -1,3 +1,4 @@
+import IntensityMap from "./IntensityMap.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toImagePoint } from "../core.js";
@@ -53,6 +54,7 @@ export function MeasurementToolbar({
       <div className="tool-group">
         <button
           id="select-line"
+          aria-label="New line"
           className={tool === "measure" ? "active" : ""}
           aria-pressed={tool === "measure"}
           title="Start a new two-point line"
@@ -67,6 +69,7 @@ export function MeasurementToolbar({
         </button>
         <button
           id="pan-tool"
+          aria-label="Pan"
           className={tool === "pan" ? "active" : ""}
           aria-pressed={tool === "pan"}
           title="Pan the image without placing endpoints"
@@ -75,7 +78,12 @@ export function MeasurementToolbar({
           <Icon name="pan" size={18} />
           <span>Pan</span>
         </button>
-        <button id="undo" title="Undo the last endpoint" onClick={onUndo}>
+        <button
+          aria-label="Undo point"
+          id="undo"
+          title="Undo the last endpoint"
+          onClick={onUndo}
+        >
           <Icon name="undo" size={17} />
           <span>Undo point</span>
         </button>
@@ -158,6 +166,8 @@ export default function SpecimenCanvas({
   split,
 }) {
   const { bitmap, image, rows, points, scale } = model;
+  const [preview, setPreview] = useState(null);
+  const prepared = preparedSpecimen(image?.id);
   const canvasRef = useRef(null),
     stageRef = useRef(null),
     panelRef = useRef(null),
@@ -170,6 +180,7 @@ export default function SpecimenCanvas({
   const [coordinate, setCoordinate] = useState(null),
     [dragging, setDragging] = useState(false),
     [fullscreen, setFullscreen] = useState(false);
+  const mapped = overlays && preview?.bitmap === bitmap ? preview : null;
   const width = image?.raster.width ?? 512,
     height = image?.raster.height ?? 512;
   const scaleBar =
@@ -228,9 +239,11 @@ export default function SpecimenCanvas({
     }
   }, [fullscreen, fit]);
   useEffect(() => {
+    if (!overlays) setPreview(null);
     if (bitmap)
       drawSpecimen(canvasRef.current.getContext("2d"), {
         bitmap,
+        display: mapped?.canvas,
         rows,
         points,
         zoom,
@@ -238,11 +251,12 @@ export default function SpecimenCanvas({
         labels,
         selection,
         selectedId,
-        filter: overlays ? filter : "none",
-        split: overlays && split,
+        filter: overlays && !mapped ? filter : "none",
+        split: overlays && !mapped && split,
       });
   }, [
     bitmap,
+    mapped,
     rows,
     points,
     zoom,
@@ -294,6 +308,13 @@ export default function SpecimenCanvas({
           <span id="image-meta" className="mono">
             {image ? `${width} × ${height} px` : ""}
           </span>
+          {overlays && bitmap && (
+            <IntensityMap
+              key={model.imageLoadId}
+              bitmap={bitmap}
+              onPreview={setPreview}
+            />
+          )}
         </div>
         <MeasurementToolbar
           zoom={zoom}
@@ -383,11 +404,18 @@ export default function SpecimenCanvas({
           <div className="canvas-mode-label">
             <Icon name="ruler" size={15} />
             {overlays ? "Manual measurement" : "Original image"}
-            <span>Original pixels</span>
+            <span>
+              {mapped
+                ? mapped.name + " · display only"
+                : "Original coordinates"}
+            </span>
           </div>
           {(model.loading || !bitmap) && (
             <div id="stage-loading">
-              {model.loadError || "Preparing the image…"}
+              {model.loadError ||
+                (model.loading
+                  ? "Preparing the image…"
+                  : "Open an image, choose a Library slide or connect a camera in Live Lab.")}
             </div>
           )}
         </div>
@@ -501,7 +529,12 @@ export default function SpecimenCanvas({
         </section>
       </div>
       <div className="image-credit" id="image-credit">
-        {image?.example ? (
+        {prepared ? (
+          <span>
+            {prepared.name} · {prepared.source.author} ·{" "}
+            <a href={prepared.source.url}>{prepared.source.license}</a>
+          </span>
+        ) : image?.example ? (
           <>
             Image: Jason Moffat · CellProfiler ExampleHuman · CC0.{" "}
             <Link to="/sources">Source & attribution</Link>. Example lines are
@@ -518,9 +551,11 @@ export default function SpecimenCanvas({
       <p id="integrity-status" className="image-credit" role="status">
         {model.warning ||
           (image
-            ? image.example
-              ? "Pinned example pixels and attribution matched."
-              : "Current encoded image and decoded raster are hashed locally. Source attribution is user-supplied."
+            ? prepared
+              ? "Prepared slide · See Specimen notes for the observation activity."
+              : image.example
+                ? "Pinned example pixels and attribution matched."
+                : "Current encoded image and decoded raster are hashed locally. Source attribution is user-supplied."
             : "")}
       </p>
     </div>

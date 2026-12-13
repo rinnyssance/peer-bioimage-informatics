@@ -138,6 +138,7 @@ export default function Sketchbook({
     >
       <div className="pilot-panel-title">
         <h2>Sketchbook</h2>
+        <p className="fine">Draw a separate illustration. Use Workspace for calibrated measurements.</p>
         {onClose && <button onClick={onClose}>Close Sketchbook</button>}
       </div>
       <div

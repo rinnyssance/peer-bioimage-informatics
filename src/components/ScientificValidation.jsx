@@ -72,6 +72,8 @@ export default function ScientificValidation({ image, annotation, onAnnotation, 
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)} className="scientific-object-panel">
       <summary>Validation workspace</summary>
+      <p>Annotate independent references before scoring. Agreement describes this field and reference only.</p>
+      <p>Intersection over union (IoU) divides overlapping area by combined area. A higher minimum requires closer matches. Precision measures the share of predictions matched, and recall measures the share of references found.</p>
       {open && <ReferenceEditor image={image} annotation={annotation} onChange={onAnnotation} />}
       <div className="scientific-commands">
         <label>Minimum matching IoU<input type="number" min="0.1" max="1" step="0.05"

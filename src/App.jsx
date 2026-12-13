@@ -1,3 +1,4 @@
+import FirstSession from "./components/FirstSession.jsx";
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, Link } from "react-router-dom";
 import { usePeerWorkbench } from "./hooks/usePeerWorkbench.js";
@@ -225,6 +226,7 @@ export default function App() {
               <h1>Research Workspace</h1>
             </div>
             <div className="heading-actions">
+              <FirstSession wb={wb} upload={chooseImage} />
               <SessionControls
                 onOpen={chooseSession}
                 onUpload={chooseImage}
@@ -295,7 +297,12 @@ export default function App() {
               wb={wb}
               onUpload={chooseImage}
               onMeasure={measure}
-              onRecords={() => navigate("/observations")}
+              segmentVisible={segmentVisible}
+              onRecords={() => {
+                if (model.points.length !== 2) return navigate("/observations");
+                setInspectorTab("measure");
+                requestAnimationFrame(() => document.getElementById("observer")?.focus());
+              }}
               scientificTrigger={scientificTrigger}
               onScientific={() => setScientificImage(model.imageLoadId)}
               onSegment={() => {

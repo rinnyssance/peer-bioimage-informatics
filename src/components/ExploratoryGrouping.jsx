@@ -104,6 +104,7 @@ export default function ExploratoryGrouping({ objects, result, onResult, selecte
   }
   return <details className="scientific-object-panel">
     <summary>Exploratory morphology groups</summary>
+    <p>Groups reflect similarity in the selected measurements. Inspect individual outlines before assigning biological meaning.</p>
     <p>Group candidates by measured similarity within this image. Group numbers describe this run’s measurements.</p>
     <fieldset disabled={busy}>
       <legend>Grouping measurements</legend>

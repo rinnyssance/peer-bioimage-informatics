@@ -18,43 +18,9 @@
 }
 
 :root {
-  --paper: #f2ebdd;
-  --white: #f9f4ea;
-  --ink: #1c1d1b;
-  --muted: #4d463b;
-  --line: #c7bca9;
-  --copper: #735a2e;
-  --copper-light: #e8d7ba;
-  --sage: #e2e8da;
-  --blue: #cfe8ea;
-  --stage: #1c1d1b;
-  --logo: #1c1d1b;
   --rail-width: 184px;
   --inspector-width: 291px;
   font-family: Inter, "Segoe UI", sans-serif;
-}
-body.dark {
-  --paper: #1c1d1b;
-  --white: #222320;
-  --ink: #f2ebdd;
-  --muted: #c7bca9;
-  --line: #59564e;
-  --copper: #b89a68;
-  --copper-light: #594319;
-  --sage: #3b4b38;
-  --blue: #004f53;
-  --stage: #131412;
-  --logo: #f2ebdd;
-}
-body,
-body.dark {
-  background-image: none;
-}
-.brand strong,
-h1,
-h2,
-h3 {
-  font-family: Newsreader, Georgia, serif;
 }
 .mono,
 output,
