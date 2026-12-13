@@ -78,6 +78,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
   const [notebook, setNotebook] = useState({});
   const [validation, setValidation] = useState([]);
   const [restore, setRestore] = useState(null);
+  const [exportMap, setExportMap] = useState("automatic");
   const validationRequest = useRef(null);
   const sessionRequest = useRef(null);
   const objectWorker = useRef(null);
@@ -140,6 +141,8 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
             download(JSON.stringify({ ...sessionRequest.current, ...payload }),
               "peer-scientific-session.json", "application/json");
             sessionRequest.current = null;
+          } else if (data.type === "mask-png") {
+            download(data.blob, `peer-${data.map}-labels.png`, "image/png");
           } else if (data.type === "label-export") {
             const { type, ...payload } = data;
             const content = {
@@ -333,6 +336,13 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
           void importScientific(e.target.files?.[0], true); e.target.value = "";
         }} /></label>
         <button disabled={!current?.details || objectBusy} onClick={exportSession}>Export scientific session</button>
+        <label>Label map<select aria-label="Label map" value={exportMap} onChange={(e) => setExportMap(e.target.value)}>
+          <option value="automatic">Automatic labels</option>
+          <option value="corrected">Corrected labels</option>
+          <option value="reference" disabled={!annotation.complete}>Manual reference</option>
+        </select></label>
+        <button disabled={!current?.details || objectBusy || exportMap === "reference" && !annotation.complete}
+          onClick={() => sendObjectCommand({ type: "export-mask-png", map: exportMap, annotation })}>Export label PNG</button>
       </div>
       <ResearchNotebook values={notebook} onChange={setNotebook} />
       <ScientificValidation image={image} annotation={annotation} cases={validation}

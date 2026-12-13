@@ -19,7 +19,9 @@ import { download } from "../browser-io.js";
 import { useObjectURL } from "../hooks/useLiveLab.js";
 import { trackDiagnostics } from "../live-media.js";
 import { saveLibraryAsset } from "../specimen-library.js";
+import TrajectoryAnalysis from "./TrajectoryAnalysis.jsx";
 
+const NO_ROWS = Object.freeze([]);
 const LIMIT = { samples: 120, bytes: 64 * 1024 * 1024, rows: 20000 };
 function grayPreview(bytes, width, height) {
   const canvas = document.createElement("canvas");
@@ -1045,6 +1047,9 @@ export default function LiveTracking({
         into(
           <div hidden={!slots.visible}>
             <CandidateAnalysis cells={candidates} />
+            {slots.visible && !busy && <TrajectoryAnalysis key={run.current?.id ?? "empty"}
+              rows={run.current?.rows ?? NO_ROWS} calibration={run.current?.calibration}
+              runId={run.current?.id} timingBasis={source === "live" ? "Video media clock" : "Decoded recorded-video time"} />}
           </div>,
           slots.analysis,
         )}

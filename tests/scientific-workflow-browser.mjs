@@ -108,6 +108,18 @@ try {
   await panel.getByRole("img", { name: "Matched detections" }).waitFor();
   await panel.getByText("Research notebook", { exact: true }).click();
   await panel.getByLabel("Research question").fill("Does the automatic mask reproduce the fixture?");
+  await panel.getByLabel("Label map", { exact: true }).selectOption("reference");
+  const pngDownload = page.waitForEvent("download");
+  await panel.getByRole("button", { name: "Export label PNG" }).click();
+  const pngBytes = [...await readFile(await (await pngDownload).path())];
+  const labelPixels = await page.evaluate(async (bytes) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type: "image/png" }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d");
+    context.drawImage(bitmap, 0, 0);
+    return [...context.getImageData(6, 6, 1, 1).data];
+  }, pngBytes);
+  assert.deepEqual(labelPixels, [1, 0, 0, 255]);
   const scientificSession = page.waitForEvent("download");
   await panel.getByRole("button", { name: "Export scientific session" }).click();
   const sessionPath = await (await scientificSession).path();
@@ -137,7 +149,7 @@ try {
     await panel.getByRole("button", { name: "Close workflow" }).click();
   }
   assert.deepEqual(faults, []);
-  console.log("Scientific workflow UI, acquisition hashes, anisotropic area, linked object review, edits, undo, exports and all ten prepared rasters passed.");
+  console.log("Scientific workflow UI, acquisition hashes, anisotropic area, linked object review, edits, undo, validation, PNG, session replay and all ten prepared rasters passed.");
 } finally {
   await browser?.close();
   await new Promise((resolve, reject) => server.httpServer.close((error) => error ? reject(error) : resolve()));

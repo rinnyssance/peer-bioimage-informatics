@@ -15,3 +15,7 @@ Reference polygons are drawn on the original image without displaying automatic 
 Object-level matching uses maximum-cardinality bipartite matching among pairs that meet the configured IoU threshold. Augmenting paths visit candidates in ascending prediction ID and prefer higher IoU, then ascending reference ID. This maximizes the number of matches and does not optimize total IoU. Unmatched predictions and references are false positives and false negatives. Pixel IoU and Dice compare foreground unions independently of object matching. Undefined denominators, including two empty foreground masks, display as unavailable. User-confirmed references are still subject to annotation uncertainty and review bias.
 
 Run `python research/benchmark_scientific.py` with Peer’s pinned Python requirements and Node installed. The synthetic fixture compares Otsu threshold, square opening, and 4-connected labels with scikit-image. It keeps the synthetic foreground off the frame so it does not conflate implementations’ image-edge handling.
+
+## Dynamic checks
+
+The trajectory browser test verifies that the deterministic linear fixture yields an MSD of 4 px² at lag 1 s, 16 px² at lag 2 s, and an exploratory log-log slope of 2. Unit checks exercise nonuniform timestamps, uncertain identity and broken continuity, drift subtraction, axis scaling, signed turns, and tracking-reference switch and fragmentation counts. These checks are reproducible without a physical microscope.

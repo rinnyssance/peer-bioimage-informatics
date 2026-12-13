@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added trajectory and motion analysis for sampled live and recorded runs, optional stationary-reference translation correction, MSD, reproducible simulations, and tracking-reference comparison.
+
 - Added an independent reference annotation workspace, object and pixel validation metrics, reusable workflow files, same-raster scientific session replay, and a structured research notebook.
 
 - Added the experimental Scientific workflow in Research Workspace. It runs browser-side preprocessing, configurable thresholding, morphology, marker separation, object labels and a boundary-band preset in a worker.

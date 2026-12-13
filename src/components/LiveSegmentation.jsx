@@ -13,6 +13,7 @@ import { saveLibraryAsset } from "../specimen-library.js";
 import { supportsLocalEngine } from "../runtime-mode.js";
 import { download, readDataURL } from "../browser-io.js";
 import { trackingCalibration } from "../tracking.js";
+import TrajectoryAnalysis from "./TrajectoryAnalysis.jsx";
 import {
   SPECIMEN_PRESETS,
   LIVE_ENGINE,
@@ -23,6 +24,7 @@ import {
   instanceCSV,
   fittedPoint,
 } from "../live-segmentation.js";
+const NO_ROWS = Object.freeze([]);
 const png = (canvas) =>
   new Promise((resolve, reject) =>
     canvas.toBlob(
@@ -66,7 +68,9 @@ export default function LiveSegmentation({
   const [interval, setIntervalValue] = useState(0.5),
     [width, setWidth] = useState(640),
     [ttl, setTTL] = useState(2.5),
-    [motion, setMotion] = useState(0.35);
+    [motion, setMotion] = useState(0.35),
+    [maxGap, setMaxGap] = useState(0),
+    [linkDistance, setLinkDistance] = useState(35);
   const [scale, setScale] = useState(""),
     [reference, setReference] = useState(""),
     [roiText, setRoiText] = useState("");
@@ -333,6 +337,10 @@ export default function LiveSegmentation({
             ))
         )
           throw Error("ROI must be left,top,right,bottom between 0 and 1");
+        if (String(maxGap).trim() === "" || String(linkDistance).trim() === "")
+          throw Error("Enter a gap limit and association distance.");
+        const association = { maxMissed: Number(maxGap), maxDistance: Number(linkDistance) };
+        const associator = new InstanceAssociator(association);
         run.current = {
           format: "peer-live-instances-v1",
           engine: local ? LIVE_ENGINE : BROWSER_ENGINE,
@@ -345,7 +353,8 @@ export default function LiveSegmentation({
           ttl: Number(ttl),
           motion: Number(motion),
           calibration: trackingCalibration(scale, reference),
-          associator: new InstanceAssociator(),
+          association,
+          associator,
           frames: [],
           rows: [],
           events: [],
@@ -878,6 +887,9 @@ export default function LiveSegmentation({
               onSelect={select}
               calibrated={Boolean(run.current?.calibration)}
             />
+            {visible && status !== "running" && <TrajectoryAnalysis key={run.current?.id ?? "empty"}
+              rows={run.current?.rows ?? NO_ROWS} calibration={run.current?.calibration}
+              runId={run.current?.id} timingBasis="Browser monotonic sample readout" />}
           </div>,
           slots.analysis,
         )}
@@ -1004,6 +1016,8 @@ export default function LiveSegmentation({
               "interval",
             ],
             ["Processing width", width, setWidth, 160, 1024, 1, "width"],
+            ["Association distance (original px)", linkDistance, setLinkDistance, 1, 10000, 1, "link-distance"],
+            ["Missing samples before track loss", maxGap, setMaxGap, 0, 30, 1, "max-gap"],
             [
               "Live-overlay maximum age (s)",
               ttl,

@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ObjectCanvas } from "./ScientificObjects.jsx";
-import { applyObjectEdit } from "../science/object-edits.js";
+import { referenceMap, REFERENCE_LIMIT } from "../science/object-edits.js";
 import { NOTEBOOK_FIELDS } from "../science/validation.js";
 import { number } from "../browser-io.js";
 
-const REFERENCE_LIMIT = 200;
 
 function ReferenceEditor({ image, annotation, onChange }) {
   const dimensions = image.raster;
@@ -12,15 +11,11 @@ function ReferenceEditor({ image, annotation, onChange }) {
   const [error, setError] = useState("");
   const [zoom, setZoom] = useState(1);
   const [center, setCenter] = useState([dimensions.width / 2, dimensions.height / 2]);
-  const labels = useMemo(() => {
-    let state = { labels: new Uint32Array(dimensions.width * dimensions.height), nextId: 1, review: new Map() };
-    for (const edit of annotation.edits) state = applyObjectEdit(state, edit, dimensions, 8);
-    return state;
-  }, [annotation.edits, dimensions]);
+  const labels = useMemo(() => referenceMap(annotation, dimensions), [annotation.edits, dimensions]);
   function add() {
     const edit = { type: "add", points };
     try {
-      applyObjectEdit(labels, edit, dimensions, 8);
+      referenceMap({ edits: [...annotation.edits, edit] }, dimensions);
       onChange({ edits: [...annotation.edits, edit], complete: false });
       setPoints([]);
       setError("");
@@ -42,7 +37,7 @@ function ReferenceEditor({ image, annotation, onChange }) {
             onChange={(e) => setCenter([center[0], Number(e.target.value)])} /></label>
         </>}
       </div>
-      <ObjectCanvas source={image.src} {...dimensions} labels={labels.labels} center={center} zoom={zoom}
+      <ObjectCanvas source={image.src} {...dimensions} labels={labels} center={center} zoom={zoom}
         selected={0} points={points} label="Reference annotation image"
         onPoint={(point) => { if (points.length < 64) setPoints([...points, point]); }} />
       <div className="scientific-commands">
@@ -86,6 +81,16 @@ export default function ScientificValidation({ image, annotation, onAnnotation, 
         <button disabled={!cases.length} onClick={onExport}>Export validation CSV</button>
       </div>
       {score && <>
+        {cases.length > 1 && <div className="scientific-object-table" role="region" aria-label="Compare validation runs">
+          <table><thead><tr><th>Run</th><th>Threshold</th><th>Separation</th><th>Matching IoU</th>
+            <th>Precision</th><th>Recall</th><th>F1</th><th>Pixel IoU</th></tr></thead>
+            <tbody>{cases.map(({ config, metrics }, i) => <tr key={i}>
+              <th scope="row">{i + 1}</th><td>{config.threshold}</td><td>{config.separation}</td>
+              <td>{number(metrics.threshold)}</td><td>{number(metrics.precision)}</td><td>{number(metrics.recall)}</td>
+              <td>{number(metrics.f1)}</td><td>{number(metrics.pixel_iou)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
         {cases.length > 1 && <label>Compared settings<select value={cases.indexOf(selected)} onChange={(e) => setChosen(Number(e.target.value))}>
           {cases.map((entry, i) => <option key={i} value={i}>Run {i + 1} · {entry.config.threshold} · {entry.config.separation} · IoU ≥ {entry.metrics.threshold}</option>)}
         </select></label>}

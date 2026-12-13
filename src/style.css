@@ -2658,3 +2658,16 @@ th[aria-sort="descending"] {
   height: var(--bar-height);
   background: var(--copper);
 }
+
+.scientific-validation-views,
+.trajectory-charts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+.trajectory-analysis figure {
+  margin: 0;
+}
+.trajectory-analysis canvas {
+  display: block;
+  height: auto;
+  max-width: 100%;
+}

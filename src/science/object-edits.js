@@ -22,7 +22,7 @@ function drawPolygon(labels, dimensions, points, id) {
   const right = Math.min(width, Math.ceil(Math.max(...points.map(([x]) => x))));
   const top = Math.max(0, Math.floor(Math.min(...points.map(([, y]) => y))));
   const bottom = Math.min(height, Math.ceil(Math.max(...points.map(([, y]) => y))));
-  let written = 0;
+  const spans = [];
   for (let y = top; y < bottom; y++) {
     const cy = y + 0.5;
     const crossings = [];
@@ -34,16 +34,28 @@ function drawPolygon(labels, dimensions, points, id) {
     for (let pair = 0; pair + 1 < crossings.length; pair += 2) {
       const begin = Math.max(left, Math.ceil(crossings[pair] - 0.5));
       const end = Math.min(right, Math.ceil(crossings[pair + 1] - 0.5));
-      for (let x = begin; x < end; x++) {
-        const index = y * width + x;
+      const start = y * width + begin, finish = y * width + end;
+      for (let index = start; index < finish; index++)
         if (labels[index] && labels[index] !== id)
           throw new Error("The boundary overlaps another object. Adjust the points or merge objects first.");
-        labels[index] = id;
-        written++;
-      }
+      if (finish > start) spans.push([start, finish]);
     }
   }
-  if (!written) throw new Error("The boundary encloses no pixel centers.");
+  if (!spans.length) throw new Error("The boundary encloses no pixel centers.");
+  for (const [start, end] of spans) labels.fill(id, start, end);
+}
+
+export const REFERENCE_LIMIT = 200;
+
+export function referenceMap(annotation, dimensions) {
+  if (!Array.isArray(annotation?.edits) || annotation.edits.length > REFERENCE_LIMIT)
+    throw new Error("Invalid reference annotation journal.");
+  const labels = new Uint32Array(dimensions.width * dimensions.height);
+  for (const [index, edit] of annotation.edits.entries()) {
+    if (edit?.type !== "add") throw new Error("Only reference polygons can be imported.");
+    drawPolygon(labels, dimensions, edit.points, index + 1);
+  }
+  return labels;
 }
 
 function splitObject(labels, { width, height }, points, id, nextId, connectivity) {

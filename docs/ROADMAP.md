@@ -7,7 +7,7 @@
 | 1. Foundation | Implemented in the experimental Workspace workflow. Synthetic and browser checks cover the supported paths. Biological validation remains an open task. |
 | 2. Quantitative analysis | Implemented experimental per-object geometry, intensity, texture and spatial measurements, two-way overlay/table selection, analyst corrections with undo, and statistical filtering and plots. Independent biological validation and persistent analysis sessions are Phase 3 work. |
 | 3. Validation and reproducibility | Implemented reference annotation and scoring, multiple-settings comparison, a scikit-image fixture benchmark, a structured notebook and scientific session export and same-raster rerun. Reference collection and benchmark coverage across imaging modalities remain open. |
-| 4. Dynamic analysis | Existing experimental live tracking remains available. Expanded association, trajectory measures and interactive MSD remain planned. |
+| 4. Dynamic analysis | Implemented configurable live association gaps, trajectory metrics, stationary-fiducial translation correction, displacement and speed distributions, MSD plots and exports, and synthetic trajectory checks. Independent identity and motion validation remains open. |
 | 5. Experimental intelligence | Ten teaching fields and prior exploratory settings are available. Independently validated specimen profiles, classification and clustering remain planned. |
 | Scope limits | Measured 3D volume from a 2D image and biological identification from an unvalidated mask are unsupported. |
 

@@ -139,9 +139,9 @@ export function overlayIsCurrent(sample, now, gray, ttl, motion) {
   );
 }
 export class InstanceAssociator {
-  constructor() {
+  constructor({ maxDistance = 35, maxMissed = 0 } = {}) {
     this.tracker = new CentroidTracker(
-      { ...DEFAULT_TRACKING, maxDistance: 35, maxMissed: 0 },
+      { ...DEFAULT_TRACKING, maxDistance, maxMissed },
       { maxObjects: 2000 },
     );
     this.previous = new Map();
@@ -198,7 +198,7 @@ export class InstanceAssociator {
         uncertain: c.uncertain,
         warning: c.warning,
       };
-      if (c.x != null) this.previous.set(c.id, { x: c.x, y: c.y, time });
+      if (c.x != null && !c.uncertain) this.previous.set(c.id, { x: c.x, y: c.y, time });
       else this.previous.delete(c.id);
       return row;
     });

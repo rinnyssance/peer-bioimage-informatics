@@ -1,7 +1,7 @@
 import { checkDimensions, runWorkflow } from "./workflows.js";
 import { imageBytes, sha256 } from "../session.js";
 import { measureObjects, OBJECT_LIMIT, OBJECT_METHOD_VERSION } from "./objects.js";
-import { applyObjectEdit, EDIT_LIMIT, encodeLabels, replayEdits } from "./object-edits.js";
+import { applyObjectEdit, EDIT_LIMIT, encodeLabels, referenceMap, replayEdits } from "./object-edits.js";
 import { compareMasks } from "./validation.js";
 
 let inspection;
@@ -50,15 +50,20 @@ function preview(name, data, kind, width, height) {
   return { name, width: w, height: h, rgba };
 }
 
-function referenceMap(annotation, dimensions) {
-  if (!Array.isArray(annotation?.edits) || annotation.edits.length > 200)
-    throw new Error("Invalid reference annotation journal.");
-  let state = { labels: new Uint32Array(dimensions.width * dimensions.height), review: new Map(), nextId: 1 };
-  for (const edit of annotation.edits) {
-    if (edit.type !== "add") throw new Error("Only reference polygons can be imported.");
-    state = applyObjectEdit(state, edit, dimensions, 8);
+async function labelPng(labels, { width, height }) {
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not create the label export canvas.");
+  const image = context.createImageData(width, height);
+  for (let i = 0; i < labels.length; i++) {
+    const id = labels[i], p = 4 * i;
+    image.data[p] = id & 255;
+    image.data[p + 1] = (id >>> 8) & 255;
+    image.data[p + 2] = (id >>> 16) & 255;
+    image.data[p + 3] = 255;
   }
-  return state.labels;
+  context.putImageData(image, 0, 0);
+  return canvas.convertToBlob({ type: "image/png" });
 }
 
 async function mapChecksums(automatic, corrected) {
@@ -169,6 +174,14 @@ self.onmessage = async ({ data }) => {
         maps: { encoding: "base64 uint32 little-endian row-major", automatic: encodeLabels(automatic.pixels),
           corrected: encodeLabels(state.labels), reference: encodeLabels(reference) },
       });
+      return;
+    }
+    if (data.type === "export-mask-png") {
+      const maps = { automatic: () => automatic.pixels, corrected: () => state.labels,
+        reference: () => referenceMap(data.annotation, dimensions) };
+      if (!Object.hasOwn(maps, data.map)) throw new Error("Select a label map.");
+      const blob = await labelPng(maps[data.map](), dimensions);
+      self.postMessage({ type: "mask-png", map: data.map, blob });
       return;
     }
     if (data.type === "export-labels") {

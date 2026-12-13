@@ -221,6 +221,21 @@ const fs = require("node:fs/promises"),
     await page.locator("#tracking-csv").click();
     await (await csvEvent).saveAs(path.join(output, "live-tracking.csv"));
     await page.locator(".lab-export-menu").evaluate((el) => (el.open = false));
+    await page.locator("#lab-drawer-analysis").click();
+    const motion = page.locator(".trajectory-analysis");
+    await motion.getByText("Trajectory analysis", { exact: true }).click();
+    await motion.getByLabel("Trajectory source").selectOption("linear");
+    await motion.getByRole("img", { name: "Mean-square displacement", exact: true }).waitFor();
+    await motion.getByLabel("Log-log MSD").check();
+    await motion.getByText("Exploratory log-log slope: 2.00", { exact: false }).waitFor();
+    const msdDownload = page.waitForEvent("download");
+    await motion.getByRole("button", { name: "Export MSD CSV" }).click();
+    const msdCsv = await fs.readFile(await (await msdDownload).path(), "utf8");
+    assert.match(msdCsv, /"simulation-linear"/);
+    assert.match(msdCsv, /"79","1","4"/);
+    results.passed.push("Phase 4 browser worker plots the deterministic simulation and exports known MSD values");
+    await motion.getByText("Trajectory analysis", { exact: true }).click();
+
     mark(
       "live OpenCV, overlays/original feed, pause, resumed IDs, loss/provenance and CSV",
     );
