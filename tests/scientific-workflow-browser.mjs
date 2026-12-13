@@ -98,6 +98,28 @@ try {
   assert.match(csv, /"nearest_neighbor_um"/);
   assert.match(csv, /"excluded"/);
   assert.equal(csv.split("\r\n").length, 3);
+  await panel.getByText("Validation workspace", { exact: true }).click();
+  const reference = panel.getByRole("img", { name: "Reference annotation image" });
+  for (const [x, y] of [[5, 5], [11, 5], [11, 11], [5, 11]])
+    await reference.click({ position: { x, y } });
+  await panel.getByRole("button", { name: "Add reference polygon" }).click();
+  await panel.getByLabel("Field annotation is complete").check();
+  await panel.getByRole("button", { name: "Validate automatic segmentation" }).click();
+  await panel.getByRole("img", { name: "Matched detections" }).waitFor();
+  await panel.getByText("Research notebook", { exact: true }).click();
+  await panel.getByLabel("Research question").fill("Does the automatic mask reproduce the fixture?");
+  const scientificSession = page.waitForEvent("download");
+  await panel.getByRole("button", { name: "Export scientific session" }).click();
+  const sessionPath = await (await scientificSession).path();
+  const session = JSON.parse(await readFile(sessionPath, "utf8"));
+  assert.equal(session.validation[0].metrics.tp, 1);
+  assert.equal(session.validation[0].metrics.fp, 0);
+  assert.equal(session.notebook["Research question"], "Does the automatic mask reproduce the fixture?");
+  await panel.getByRole("button", { name: "Close workflow" }).click();
+  await open();
+  await ready();
+  await panel.getByLabel("Restore session for this image").setInputFiles(sessionPath);
+  await panel.getByText("Session rerun verified both original and corrected label checksums.").waitFor();
   await panel.getByRole("button", { name: "Close workflow" }).click();
   assert.equal(await panel.count(), 0);
   assert.equal(await page.getByRole("button", { name: "Scientific workflow", exact: true }).evaluate((button) =>

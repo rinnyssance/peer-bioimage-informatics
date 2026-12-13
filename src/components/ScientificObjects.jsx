@@ -9,7 +9,7 @@ const PAGE_SIZE = 25;
 const positionModes = { select: "Select object", add: "Add polygon", redraw: "Redraw polygon", split: "Split with line" };
 const objectName = (id) => "Object " + String(id).padStart(3, "0");
 
-function ObjectCanvas({ source, width, height, labels, selected, center, zoom, points, onPoint }) {
+export function ObjectCanvas({ source, width, height, labels, selected, center, zoom, points, onPoint, label = "Interactive object overlay" }) {
   const canvas = useRef(null);
   const [bitmap, setBitmap] = useState(null);
   const zoomWidth = width / zoom, zoomHeight = height / zoom;
@@ -56,7 +56,7 @@ function ObjectCanvas({ source, width, height, labels, selected, center, zoom, p
     }
   }, [bitmap, width, height, labels, selected, top, left, zoomWidth, zoomHeight, drawWidth, drawHeight, points]);
   return (
-    <canvas ref={canvas} width={drawWidth} height={drawHeight} role="img" aria-label="Interactive object overlay"
+    <canvas ref={canvas} width={drawWidth} height={drawHeight} role="img" aria-label={label}
       onClick={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();
         const x = Math.max(0, Math.min(width - Number.EPSILON * width, left + (event.clientX - rect.left) * zoomWidth / rect.width));

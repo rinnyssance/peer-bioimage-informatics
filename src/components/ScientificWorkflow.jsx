@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import WorkflowWorker from "../science/workflow.worker.js?worker&inline";
 import { axisCalibration } from "../science/calibration.js";
-import { checkDimensions, checkSettings, SETTINGS, WORKFLOWS } from "../science/workflows.js";
+import { checkDimensions, checkSettings, ENGINE_VERSION, SETTINGS, WORKFLOWS } from "../science/workflows.js";
 import { preparedSpecimen } from "../prepared-specimens.js";
 import { assetPath, download, number } from "../browser-io.js";
 import { RELEASE_VERSION } from "../runtime-mode.js";
 import ScientificObjects from "./ScientificObjects.jsx";
+import ScientificValidation, { ResearchNotebook } from "./ScientificValidation.jsx";
+import { readScientificSession, SCIENTIFIC_SESSION_LIMIT } from "../science/validation.js";
+import { csv } from "../core.js";
 
 function RasterPreview({ view }) {
   const canvas = useRef(null);
@@ -71,6 +74,12 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
   const [revision, setRevision] = useState(0);
   const [objectBusy, setObjectBusy] = useState(false);
   const [objectError, setObjectError] = useState("");
+  const [annotation, setAnnotation] = useState({ edits: [], complete: false });
+  const [notebook, setNotebook] = useState({});
+  const [validation, setValidation] = useState([]);
+  const [restore, setRestore] = useState(null);
+  const validationRequest = useRef(null);
+  const sessionRequest = useRef(null);
   const objectWorker = useRef(null);
   const heading = useRef(null);
   useEffect(() => heading.current.focus(), []);
@@ -90,11 +99,11 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
         method: reference?.method || "reference_line",
         workspace_reference: reference,
       };
-      return { config: settings, calibration };
+      return { config: settings, calibration: restore ? restore.calibration : calibration };
     } catch (error) {
       return { error: error.message };
     }
-  }, [image, config, entry, scale, reference]);
+  }, [image, config, entry, scale, reference, restore]);
   const setup = pinnedSetup ?? proposedSetup;
 
   useEffect(() => {
@@ -109,6 +118,11 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
         worker.onmessage = ({ data }) => {
           if (data.type === "result") {
             setResult({ setup, revision, ...data, timestamp: new Date().toISOString() });
+            if (data.restored) {
+              setAnnotation(restore.annotation);
+              setNotebook(restore.notebook);
+              setValidation([]);
+            }
             if (!data.details) worker.terminate();
             return;
           }
@@ -117,6 +131,15 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
             setResult((previous) => ({ ...previous, details: data.details }));
           } else if (data.type === "object-error") {
             setObjectError(data.error);
+          } else if (data.type === "validation") {
+            if (validationRequest.current === true)
+              setValidation((previous) => [...previous.slice(-3), data]);
+            validationRequest.current = null;
+          } else if (data.type === "session-export" && sessionRequest.current) {
+            const { type, ...payload } = data;
+            download(JSON.stringify({ ...sessionRequest.current, ...payload }),
+              "peer-scientific-session.json", "application/json");
+            sessionRequest.current = null;
           } else if (data.type === "label-export") {
             const { type, ...payload } = data;
             const content = {
@@ -133,7 +156,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
           setResult({ setup, revision, error: message });
           worker.terminate();
         };
-        worker.postMessage({ type: "run", image, ...setup });
+        worker.postMessage({ type: "run", image, ...setup, restore });
       } catch (error) {
         worker?.terminate();
         setResult({ setup, revision, error: error.message });
@@ -144,7 +167,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
       worker?.terminate();
       objectWorker.current = null;
     };
-  }, [image, setup, revision]);
+  }, [image, setup, revision, restore]);
 
   function sendObjectCommand(command) {
     if (!objectWorker.current || objectBusy) return;
@@ -159,7 +182,56 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
   const views = current?.views ?? [];
   const selected = views.find((view) => view.name === selectedView) ??
     views.find((view) => view.name === "Candidate labels");
-  const update = (key, value) => setConfig((previous) => ({ ...previous, [key]: value }));
+  function changeConfig(next) {
+    setRestore(null);
+    setConfig(next);
+  }
+  const update = (key, value) => changeConfig((previous) => ({ ...previous, [key]: value }));
+
+  async function importScientific(file, session) {
+    if (!file) return;
+    try {
+      if (file.size > (session ? SCIENTIFIC_SESSION_LIMIT : 256 * 1024))
+        throw new Error("The selected file exceeds this import's size limit.");
+      const text = await file.text();
+      if (session) {
+        const saved = readScientificSession(text, image, ENGINE_VERSION);
+        const imported = checkSettings(saved.config);
+        setRestore({ calibration: saved.calibration, edits: saved.edits, label_checksums: saved.label_checksums,
+          annotation: saved.annotation, notebook: saved.notebook });
+        setConfig(imported);
+      } else {
+        const saved = JSON.parse(text);
+        if (saved?.schema !== "peer-scientific-workflow" || saved.version !== 1)
+          throw new Error("Choose a version 1 scientific workflow file.");
+        changeConfig(checkSettings(saved.config));
+      }
+      setRevision((value) => value + 1);
+      setObjectError("");
+    } catch (error) {
+      setObjectError(error.message);
+    }
+  }
+
+  function exportSession() {
+    sessionRequest.current = {
+      schema: "peer-scientific-session", version: 1, image,
+      config: setup.config, calibration: setup.calibration, report: methodsDocument(),
+      annotation, notebook, objects: current.details.objects,
+      validation: validation.map(({ metrics, config }) => ({ metrics, config })),
+    };
+    sendObjectCommand({ type: "export-session", annotation });
+  }
+
+  function exportValidation() {
+    const scores = validation.map(({ metrics, config }, index) => ({
+      comparison: index + 1, image_sha256: image.raster.sha256,
+      config: JSON.stringify(config), ...metrics,
+    }));
+    const fields = ["comparison", "image_sha256", "method", "threshold", "tp", "fp", "fn", "precision", "recall",
+      "f1", "absolute_count_error", "relative_count_error", "pixel_iou", "pixel_dice", "config"];
+    download(csv(scores, fields), "peer-validation.csv");
+  }
   function field(key) {
     const setting = SETTINGS[key];
     if (setting.type === "boolean") return (
@@ -169,7 +241,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
       <label key={key}>{setting.label}<select aria-label={setting.label} disabled={locked} value={config[key]} onChange={(e) => {
         const value = e.target.value;
         if (key === "workflow") {
-          setConfig(WORKFLOWS[value]);
+          changeConfig(WORKFLOWS[value]);
           setSelectedView(value === "rim" ? "Boundary band" : "Candidate labels");
         } else update(key, key === "connectivity" ? Number(value) : value);
       }}>
@@ -182,23 +254,23 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
     );
   }
 
-  function exportReport() {
+  function methodsDocument() {
     const prepared = preparedSpecimen(image.id);
     const steps = report.steps.map(({ id, version, parameters }) =>
       id + " v" + version + " " + JSON.stringify(parameters)).join("; ");
-    const document = {
+    return {
       schema: "peer-scientific-methods", version: 1, peer_version: RELEASE_VERSION,
       processed_at: current.timestamp,
       source: { image_id: image.id, image_name: image.name, encoded_sha256: image.encoded_sha256,
         raster: image.raster, attribution: image.source ?? null, prepared_specimen: prepared?.id ?? null,
         imaging_modality: prepared?.modality ?? null },
       ...report,
-      validation_status: "Experimental; no reference annotations used",
+      validation_status: validation.length ? "Experimental; see saved reference comparisons" : "Experimental; no reference annotations used",
       methods: "The versioned steps were applied to the verified native-resolution browser RGBA8 raster. " +
         "Intensity was measured on the selected original channel in decoded digital numbers. " +
         "Preview resizing is for display. Candidate labels and boundary bands need biological review. " + steps,
     };
-    download(JSON.stringify(document, null, 2), "peer-scientific-methods.json", "application/json");
+
   }
 
   return (
@@ -240,12 +312,35 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
             {["minArea", "maxArea", "excludeEdge"].map(field)}
           </div>
         </fieldset>
-        <CalibrationControls entry={entry} workspaceScale={scale} disabled={locked} update={(key, value) =>
-          setEntry((previous) => ({ ...previous, [key]: value }))} />
+        <CalibrationControls entry={entry} workspaceScale={scale} disabled={locked} update={(key, value) => {
+          setRestore(null);
+          setEntry((previous) => ({ ...previous, [key]: value }));
+        }} />
       </details>
       <p role="status">{setup.error || current?.error || (report
         ? report.candidate_count + " candidate regions · " + report.width + " × " + report.height + " px"
         : "Updating analysis…")}</p>
+      {objectError && <p role="alert">{objectError}</p>}
+      {current?.restored && <p role="status">Session rerun verified both original and corrected label checksums.</p>}
+      <div className="scientific-commands">
+        <button disabled={Boolean(setup.error)} onClick={() => download(JSON.stringify({
+          schema: "peer-scientific-workflow", version: 1, engine: ENGINE_VERSION, config: setup.config,
+        }, null, 2), "peer-workflow.json", "application/json")}>Export workflow</button>
+        <label>Open workflow<input type="file" accept=".json" disabled={locked} onChange={(e) => {
+          void importScientific(e.target.files?.[0], false); e.target.value = "";
+        }} /></label>
+        <label>Restore session for this image<input type="file" accept=".json" disabled={locked} onChange={(e) => {
+          void importScientific(e.target.files?.[0], true); e.target.value = "";
+        }} /></label>
+        <button disabled={!current?.details || objectBusy} onClick={exportSession}>Export scientific session</button>
+      </div>
+      <ResearchNotebook values={notebook} onChange={setNotebook} />
+      <ScientificValidation image={image} annotation={annotation} cases={validation}
+        onAnnotation={(value) => { validationRequest.current = null; setValidation([]); setAnnotation(value); }}
+        canValidate={Boolean(current?.details)} busy={objectBusy} onValidate={(threshold) => {
+          validationRequest.current = true;
+          sendObjectCommand({ type: "validate", threshold, annotation });
+        }} onExport={exportValidation} />
       {report && (
         <>
           <label>Compare with original
@@ -264,7 +359,8 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
             <div><dt>Image focus proxy</dt><dd>{report.quality.laplacian_mean_square_dn2 == null ? "—" : number(report.quality.laplacian_mean_square_dn2) + " DN²"}</dd></div>
             <div><dt>Image noise proxy</dt><dd>{report.quality.noise_proxy_dn == null ? "—" : number(report.quality.noise_proxy_dn) + " DN"}</dd></div>
           </dl>
-          <button onClick={exportReport}>Export methods and results JSON</button>
+          <button onClick={() => download(JSON.stringify(methodsDocument(), null, 2),
+            "peer-scientific-methods.json", "application/json")}>Export methods and results JSON</button>
           {current.details && (
             <details className="scientific-object-panel">
               <summary>Quantitative object review</summary>
@@ -272,7 +368,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
                 <p>Processing settings are locked while this run has manual corrections.</p>
                 <button disabled={objectBusy} onClick={() => {
                   if (window.confirm("Start a new run and discard these corrections? Export them first if needed."))
-                    setRevision((value) => value + 1);
+                    { setRestore(null); setRevision((value) => value + 1); }
                 }}>Start a new run</button>
               </div>}
               <ScientificObjects image={image} details={current.details} timestamp={current.timestamp}

@@ -20,7 +20,7 @@ Chapter 2 implements a nuclear-periphery fluorescence workflow. Peer adapts its 
 
 ## Methods export
 
-**Export methods and results JSON** records the source identifiers and checksums, decoded grid, known modality (prepared images), software and component versions, resolved parameters, processing time stamp, calibration and summary measurements. The Phase 1 report is a methods record. Full-resolution mask files, full session restoration and independent reference data will use the later session schema. Side-by-side images are bounded nearest-neighbor previews and can omit thin structures.
+**Export methods and results JSON** records the source identifiers and checksums, decoded grid, known modality (prepared images), software and component versions, resolved parameters, processing time stamp, calibration and summary measurements. The Phase 1 report is a methods record. For archived labels and reference data, use the scientific session export described below. Side-by-side images are bounded nearest-neighbor previews and can omit thin structures.
 
 ## Object review and quantitative measurements
 
@@ -31,3 +31,9 @@ Choose a polygon to add or redraw an object, or use a two-point line to split a 
 Detailed measurements are calculated from the corrected label map on the native raster, using original-channel digital numbers. In the boundary-band preset the original Phase 1 summary describes the union band; the object table describes the labeled interiors. CSV exports include source identity, individual values, and statistical inclusion. The separate labels JSON preserves the original and corrected maps as base64-encoded little-endian unsigned 32-bit values in row-major order; zero is background. It records the correction journal and processing setup. This is a label export, with full analysis-session import and restoration planned separately.
 
 The statistical panel supports inclusive filters on several measured features at once. An unavailable feature value falls outside a configured filter. Exclusion flags and filter rules affect statistics while leaving the object table and labels available for review. The worker supports detailed review for up to 2,000 candidates. For denser fields, increase the minimum candidate area or use a more appropriate segmentation setup. The underlying Phase 1 previews remain available.
+
+## Workflow and session files
+
+Export a workflow JSON to reuse its settings on another image. To archive a run, export a scientific session. The session embeds the source raster, software and parameters, calibration, original and corrected label maps, edit journal, reference polygons and mask, recorded validation comparisons, per-object measurements, and researcher-entered notebook. The original is a PNG or JPEG data URL. Masks encode full-resolution row-major labels as base64 unsigned 32-bit little-endian values.
+
+Open the same original in Workspace before restoring a scientific session. The engine rechecks the acquisition, reruns the workflow, replays corrections and compares the recomputed automatic and corrected map checksums. Reference polygons and notebook fields are then loaded. Archived comparison metrics remain in the session document. Revalidate to produce current comparisons in the active workspace. Session restoration requires the same scientific workflow engine version. The exported working copy and CSV support reproducibility alongside the original instrument file. TIFF or volumetric intake requires a separate workflow.

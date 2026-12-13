@@ -2,6 +2,7 @@ import { checkDimensions, runWorkflow } from "./workflows.js";
 import { imageBytes, sha256 } from "../session.js";
 import { measureObjects, OBJECT_LIMIT, OBJECT_METHOD_VERSION } from "./objects.js";
 import { applyObjectEdit, EDIT_LIMIT, encodeLabels, replayEdits } from "./object-edits.js";
+import { compareMasks } from "./validation.js";
 
 let inspection;
 
@@ -49,7 +50,38 @@ function preview(name, data, kind, width, height) {
   return { name, width: w, height: h, rgba };
 }
 
-async function execute({ image, config, calibration }) {
+function referenceMap(annotation, dimensions) {
+  if (!Array.isArray(annotation?.edits) || annotation.edits.length > 200)
+    throw new Error("Invalid reference annotation journal.");
+  let state = { labels: new Uint32Array(dimensions.width * dimensions.height), review: new Map(), nextId: 1 };
+  for (const edit of annotation.edits) {
+    if (edit.type !== "add") throw new Error("Only reference polygons can be imported.");
+    state = applyObjectEdit(state, edit, dimensions, 8);
+  }
+  return state.labels;
+}
+
+async function mapChecksums(automatic, corrected) {
+  const [a, b] = await Promise.all([sha256(automatic), sha256(corrected)]);
+  return { automatic: a, corrected: b };
+}
+
+function validationViews(data, predicted, reference, metrics, { width, height }) {
+  const select = (labels, ids) => {
+    const keep = new Set(ids);
+    return labels.map((label) => keep.has(label) ? label : 0);
+  };
+  return [
+    preview("Validation original", data, "rgba", width, height),
+    preview("Manual reference", reference, "labels", width, height),
+    preview("Automatic segmentation", predicted, "labels", width, height),
+    preview("Matched detections", select(predicted, metrics.matches.map((pair) => pair.prediction_id)), "labels", width, height),
+    preview("Missed structures", select(reference, metrics.missed), "labels", width, height),
+    preview("False detections", select(predicted, metrics.false_detections), "labels", width, height),
+  ];
+}
+
+async function execute({ image, config, calibration, restore }) {
   try {
     checkDimensions(image.raster);
     const bytes = imageBytes(image.src);
@@ -90,12 +122,20 @@ async function execute({ image, config, calibration }) {
     const transfer = views.map((view) => view.rgba.buffer);
     if (automatic) {
       const dimensions = { width, height };
-      inspection = {
-        automatic, channel, dimensions, calibration, connectivity: config.connectivity, edits: [],
-        state: replayEdits(automatic.pixels, automatic.count, [], dimensions, config.connectivity),
-      };
-      messageWithObjects({ type: "result", report, views }, inspection.state, transfer);
+      const edits = restore?.edits ?? [];
+      const state = replayEdits(automatic.pixels, automatic.count, edits, dimensions, config.connectivity);
+      if (restore) {
+        const checksums = await mapChecksums(automatic.pixels, state.labels);
+        if (checksums.automatic !== restore.label_checksums.automatic ||
+            checksums.corrected !== restore.label_checksums.corrected)
+          throw new Error("The rerun did not reproduce both label checksums.");
+        referenceMap(restore.annotation, dimensions);
+      }
+      inspection = { automatic, channel, dimensions, calibration, connectivity: config.connectivity,
+        edits, state, rgba: raster.data, config };
+      messageWithObjects({ type: "result", report, views, restored: Boolean(restore) }, state, transfer);
     } else {
+      if (restore) throw new Error("The rerun exceeded the detailed label capacity.");
       self.postMessage({ type: "result", report, views, detailLimit: OBJECT_LIMIT }, transfer);
     }
   } catch (error) {
@@ -103,7 +143,7 @@ async function execute({ image, config, calibration }) {
   }
 }
 
-self.onmessage = ({ data }) => {
+self.onmessage = async ({ data }) => {
   if (data.type === "run") {
     inspection = null;
     void execute(data);
@@ -112,6 +152,25 @@ self.onmessage = ({ data }) => {
   try {
     if (!inspection) throw new Error("Wait for the current image analysis to finish.");
     const { automatic, state, edits, dimensions, connectivity } = inspection;
+    if (data.type === "validate") {
+      if (!data.annotation?.complete) throw new Error("Confirm the independent reference before scoring.");
+      const reference = referenceMap(data.annotation, dimensions);
+      const metrics = compareMasks(automatic.pixels, reference, data.threshold);
+      const views = validationViews(inspection.rgba, automatic.pixels, reference, metrics, dimensions);
+      self.postMessage({ type: "validation", metrics, config: inspection.config, views },
+        views.map((view) => view.rgba.buffer));
+      return;
+    }
+    if (data.type === "export-session") {
+      const reference = referenceMap(data.annotation, dimensions);
+      self.postMessage({
+        type: "session-export", object_measurement_method: OBJECT_METHOD_VERSION, edits,
+        label_checksums: await mapChecksums(automatic.pixels, state.labels),
+        maps: { encoding: "base64 uint32 little-endian row-major", automatic: encodeLabels(automatic.pixels),
+          corrected: encodeLabels(state.labels), reference: encodeLabels(reference) },
+      });
+      return;
+    }
     if (data.type === "export-labels") {
       self.postMessage({
         type: "label-export", object_measurement_method: OBJECT_METHOD_VERSION, width: dimensions.width, height: dimensions.height,
