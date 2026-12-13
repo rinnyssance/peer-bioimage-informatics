@@ -887,9 +887,9 @@ export default function LiveSegmentation({
               onSelect={select}
               calibrated={Boolean(run.current?.calibration)}
             />
-            {visible && status !== "running" && <TrajectoryAnalysis key={run.current?.id ?? "empty"}
+            <TrajectoryAnalysis key={run.current?.id ?? "empty"} enabled={visible && status !== "running"}
               rows={run.current?.rows ?? NO_ROWS} calibration={run.current?.calibration}
-              runId={run.current?.id} timingBasis="Browser monotonic sample readout" />}
+              runId={run.current?.id} timingBasis="Browser monotonic sample readout" />
           </div>,
           slots.analysis,
         )}

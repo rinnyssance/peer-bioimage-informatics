@@ -1047,9 +1047,9 @@ export default function LiveTracking({
         into(
           <div hidden={!slots.visible}>
             <CandidateAnalysis cells={candidates} />
-            {slots.visible && !busy && <TrajectoryAnalysis key={run.current?.id ?? "empty"}
+            <TrajectoryAnalysis key={run.current?.id ?? "empty"} enabled={slots.visible && !busy}
               rows={run.current?.rows ?? NO_ROWS} calibration={run.current?.calibration}
-              runId={run.current?.id} timingBasis={source === "live" ? "Video media clock" : "Decoded recorded-video time"} />}
+              runId={run.current?.id} timingBasis={source === "live" ? "Video media clock" : "Decoded recorded-video time"} />
           </div>,
           slots.analysis,
         )}

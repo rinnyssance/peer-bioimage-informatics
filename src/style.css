@@ -2671,3 +2671,23 @@ th[aria-sort="descending"] {
   height: auto;
   max-width: 100%;
 }
+
+.scientific-group-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+.scientific-group-legend span {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  margin-inline-end: 0.4em;
+}
+.scientific-object-review figure canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}

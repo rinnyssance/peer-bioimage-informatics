@@ -137,6 +137,51 @@ try {
   assert.equal(await page.getByRole("button", { name: "Scientific workflow", exact: true }).evaluate((button) =>
     document.activeElement === button), true);
 
+  const groupingPng = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 80; canvas.height = 50;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#181818";
+    context.fillRect(0, 0, 80, 50);
+    context.fillStyle = "#ddd";
+    for (const r of [[5, 5, 4, 4], [20, 5, 5, 5], [8, 25, 20, 4], [40, 25, 24, 4]]) context.fillRect(...r);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await page.locator("#image-file").setInputFiles({
+    name: "known-morphology-groups.png", mimeType: "image/png", buffer: Buffer.from(groupingPng, "base64"),
+  });
+  await page.waitForFunction(() => document.querySelector("#image-title")?.textContent === "known-morphology-groups.png");
+  await open();
+  await ready();
+  assert.equal(await panel.getByText("Prepared specimen analysis profile", { exact: true }).count(), 0);
+  await panel.getByText("Quantitative object review", { exact: true }).click();
+  await panel.getByText("Exploratory morphology groups", { exact: true }).click();
+  await panel.getByRole("button", { name: "Compute morphology groups" }).click();
+  await panel.getByRole("img", { name: "Exploratory grouping scatterplot" }).waitFor();
+  await panel.getByLabel("Color image overlay by group").check();
+  await panel.getByLabel("Inspect grouped object").selectOption("1");
+  assert.equal(await panel.getByRole("button", { name: "Object 001", exact: true }).getAttribute("aria-pressed"), "true");
+  const groupDownload = page.waitForEvent("download");
+  await panel.getByRole("button", { name: "Export groups JSON" }).click();
+  const groups = JSON.parse(await readFile(await (await groupDownload).path(), "utf8"));
+  assert.deepEqual(groups.assignments.map(({ group }) => group), [1, 1, 2, 2]);
+  assert.equal(groups.source.config.workflow, "objects");
+  await panel.getByText("Feature evidence and labels", { exact: true }).click();
+  const form = panel.getByRole("form", { name: "Record feature evidence" });
+  await form.getByLabel("Annotation task", { exact: true }).selectOption("structure");
+  await form.getByLabel("Evidence status", { exact: true }).selectOption("unknown");
+  await form.getByLabel("Reviewer", { exact: true }).fill("Synthetic fixture verifier");
+  await form.getByLabel("Independent specimen or acquisition group").fill("Fixture field A");
+  await form.getByLabel("Evidence source or uncertainty").fill("Geometric fixture lacks a biological identity.");
+  await form.getByRole("button", { name: "Record feature evidence" }).click();
+  const evidenceDownload = page.waitForEvent("download");
+  await panel.getByRole("button", { name: "Export feature evidence JSON" }).click();
+  const evidence = JSON.parse(await readFile(await (await evidenceDownload).path(), "utf8"));
+  assert.equal(evidence.records[0].task, "structure");
+  assert.equal(evidence.records[0].label, null);
+  assert.match(evidence.records[0].source.raster_sha256, /^[0-9a-f]{64}$/);
+  await panel.getByRole("button", { name: "Close workflow" }).click();
+
   const { specimens } = JSON.parse(await readFile(new URL("../assets/prepared-specimens.json", import.meta.url)));
   for (const { name, width, height } of specimens) {
     await page.locator('[data-view="specimens"]').click();
@@ -146,10 +191,23 @@ try {
     await open();
     await ready();
     assert.match(await panel.getByRole("status").innerText(), new RegExp(width + " × " + height + " px"));
+    const guide = panel.getByText("Prepared specimen analysis profile", { exact: true });
+    await guide.waitFor();
+    if (name === "Onion epidermis") {
+      await guide.click();
+      await panel.getByRole("button", { name: "Apply prepared field starting settings" }).click();
+      await ready();
+      assert.equal(await panel.getByLabel("Threshold", { exact: true }).inputValue(), "adaptive");
+      const profileExport = page.waitForEvent("download");
+      await panel.getByRole("button", { name: "Export workflow", exact: true }).click();
+      const workflow = JSON.parse(await readFile(await (await profileExport).path(), "utf8"));
+      assert.equal(workflow.starting_profile.id, "prepared-onion-epidermis");
+      assert.equal(workflow.starting_profile.version, 1);
+    }
     await panel.getByRole("button", { name: "Close workflow" }).click();
   }
   assert.deepEqual(faults, []);
-  console.log("Scientific workflow UI, acquisition hashes, anisotropic area, linked object review, edits, undo, validation, PNG, session replay and all ten prepared rasters passed.");
+  console.log("Scientific workflow UI, acquisition hashes, anisotropic area, linked object review, edits, undo, validation, PNG, session replay, grouping, evidence and all ten prepared profiles passed.");
 } finally {
   await browser?.close();
   await new Promise((resolve, reject) => server.httpServer.close((error) => error ? reject(error) : resolve()));

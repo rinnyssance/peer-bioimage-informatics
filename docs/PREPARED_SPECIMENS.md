@@ -4,6 +4,25 @@ Open Library → Prepared slides and select a thumbnail to open its field in Res
 
 Each entry includes a proposed observation and a reading. These use manually reviewed image structures and the existing adjustable segmentation tools. Default segmentation settings are exploratory starting points. The current workflow reports candidate regions and generic geometry. It supplies no predicted biological identities or validated counts for these fields.
 
+## Experimental scientific-workflow profiles
+
+The scientific workflow offers a starting profile when Workspace has verified the prepared image ID and encoded checksum. Applying it is optional and the resulting parameters remain editable. An uploaded image can use the general candidate workflow without assigning a specimen type. Profiles use the credited acquisition metadata and visible structures in the exact teaching field, with scientific readings linked in the app.
+
+| Field | Starting target and approach | Specific review concern |
+| --- | --- | --- |
+| Onion epidermis | Elongated rectangular interiors, bright adaptive threshold and closing | Dark wall breaks and stained spots can fragment interiors. Review possible nuclear regions visually. |
+| Cheek epithelium | Dark candidate nuclear regions in the red channel, locally thresholded | Pointer, circular field boundary, and overlaps can swamp nuclear candidates. |
+| Peripheral blood | Dark isolated cellular profiles; fill pale centers and inspect distance markers | Central pallor and overlapping discs can change apparent boundaries. Darker stained structures and debris require separate review. |
+| Leaf stomata | Dark pore candidates after local illumination correction in unstained brightfield | Paired guard cells, pores, and background ridges are different structures. Nuclear visibility is unverified. |
+| Onion root tip | Dark nuclear or chromosome regions with candidate separation | Walls and stained fragments can mimic a nucleus; segmentation cannot establish mitotic stage. |
+| Bacterial morphology | Dark elongated rod profiles by channel and global threshold | Adjoining chains and the printed scale annotation need review; no separate nucleus is expected for the credited prokaryote. |
+| Paramecium | Contrast-based complete body outlines with hole filling | Internal detail and partial or overlapping bodies can fragment masks. A single still supplies no motion data. |
+| Skeletal muscle | Locally thresholded elongated fiber regions and orientation review | Possible striations and dark internal profiles can produce extra detections. Many fibers reach the edge. |
+| Pollen | Bright darkfield grain candidates, hole filling and distance markers | A rim, overlapping grains, and partial grains may yield misleading candidate boundaries. |
+| Maize stem | Locally thresholded vascular bundle candidates within organized tissue | Ground tissue, section perimeter and printed scale bar can all become candidates. Exclude the bar during review. |
+
+The profiles give no assumed physical size or species inference. Use the documented maize scale bar, a separately verified calibration, or pixel units. Printed labels and optical magnification alone do not define the scale of the bundled raster. The current prepared fields provide no independently reviewed object labels for training or performance estimates.
+
 ## Attribution and image limits
 
 The catalog records the credited title, creator, license, source file, dimensions and SHA-256 of both the source and the bundled file. Pixel coordinates in Peer always refer to the bundled raster. The image files retain their individual licenses. The MIT license covers Peer’s application code. When sharing an adapted image, retain the source attribution, license and modification notice, and follow the applicable share-alike terms.
@@ -46,6 +65,7 @@ Peer already has React/Vite workspaces, original-raster measurements, browser an
 | Generic candidate segmentation and geometry | Experimental, with user review needed for each image |
 | Calibrated physical measurement | Source bar on the maize field; nine fields start in pixels |
 | Validated segmentation, counts, object labels and image recognition | Not evaluated |
-| Manual split and merge, notebook history, clustering, and supervised recognition | Future implementation |
+| Manual split and merge, notebook export, and exploratory grouping | Available in the scientific workflow |
+| Supervised recognition | Evidence collection available; training and independent testing require reviewed acquisitions |
 
-Next work is to define specimen-appropriate annotation and matching rules, obtain reviewed reference data, and extend calibration to separate x and y spacing throughout the shared measurement and session model. Segmentation, counting and classification require separate validation. Educational references explain structures and methods. They do not provide calibrated decision thresholds or establish biological identity from these images.
+Future studies can use the validation workspace to obtain independently reviewed reference data for each field and use axis-specific calibration in scientific runs. Segmentation, counting and classification require separate validation. Educational references explain structures and methods. They do not provide calibrated decision thresholds or establish biological identity from these images.

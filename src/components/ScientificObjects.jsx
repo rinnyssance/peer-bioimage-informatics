@@ -4,12 +4,13 @@ import { REVIEW_REASONS } from "../science/object-edits.js";
 import { OBJECT_METHOD_VERSION } from "../science/objects.js";
 import { download, number } from "../browser-io.js";
 import ObjectStatistics, { useObjectStatistics } from "./ObjectStatistics.jsx";
+import ExploratoryGrouping, { GROUP_COLORS } from "./ExploratoryGrouping.jsx";
 
 const PAGE_SIZE = 25;
 const positionModes = { select: "Select object", add: "Add polygon", redraw: "Redraw polygon", split: "Split with line" };
 const objectName = (id) => "Object " + String(id).padStart(3, "0");
 
-export function ObjectCanvas({ source, width, height, labels, selected, center, zoom, points, onPoint, label = "Interactive object overlay" }) {
+export function ObjectCanvas({ source, width, height, labels, selected, center, zoom, points, onPoint, label = "Interactive object overlay", groupColors }) {
   const canvas = useRef(null);
   const [bitmap, setBitmap] = useState(null);
   const zoomWidth = width / zoom, zoomHeight = height / zoom;
@@ -37,7 +38,8 @@ export function ObjectCanvas({ source, width, height, labels, selected, center, 
         const id = labels[iy * width + ix];
         if (!id) continue;
         const offset = (y * drawWidth + x) * 4;
-        const color = id === selected ? [255, 207, 65] : [50 + id * 67 % 206, 50 + id * 113 % 206, 50 + id * 181 % 206];
+        const color = id === selected ? [255, 207, 65] : groupColors ? (groupColors.get(id) ?? [115, 115, 115]) :
+          [50 + id * 67 % 206, 50 + id * 113 % 206, 50 + id * 181 % 206];
         const opacity = id === selected ? 0.75 : 0.32;
         for (let c = 0; c < 3; c++) overlay.data[offset + c] = overlay.data[offset + c] * (1 - opacity) + color[c] * opacity;
         overlay.data[offset + 3] = 255;
@@ -54,7 +56,7 @@ export function ObjectCanvas({ source, width, height, labels, selected, center, 
       ctx.stroke();
       for (const [x, y] of coords) ctx.fillRect(x - 2, y - 2, 5, 5);
     }
-  }, [bitmap, width, height, labels, selected, top, left, zoomWidth, zoomHeight, drawWidth, drawHeight, points]);
+  }, [bitmap, width, height, labels, selected, top, left, zoomWidth, zoomHeight, drawWidth, drawHeight, points, groupColors]);
   return (
     <canvas ref={canvas} width={drawWidth} height={drawHeight} role="img" aria-label={label}
       onClick={(event) => {
@@ -66,7 +68,7 @@ export function ObjectCanvas({ source, width, height, labels, selected, center, 
   );
 }
 
-export default function ScientificObjects({ image, details, busy, error, send, timestamp, calibration }) {
+export default function ScientificObjects({ image, details, busy, error, send, timestamp, calibration, config }) {
   const { objects, labels, editCount } = details;
   const { width, height } = image.raster;
   const [selected, setSelected] = useState(0);
@@ -78,6 +80,11 @@ export default function ScientificObjects({ image, details, busy, error, send, t
   const [center, setCenter] = useState([width / 2, height / 2]);
   const [zoom, setZoom] = useState(1);
   const stats = useObjectStatistics(objects);
+  const [groups, setGroups] = useState(null);
+  const [colorOverlay, setColorOverlay] = useState(false);
+  const grouped = groups?.objects === objects ? groups.result : null;
+  const groupColors = useMemo(() => colorOverlay && grouped ? new Map(grouped.assignments.map(({ object_id, group }) =>
+    [object_id, GROUP_COLORS[group - 1]])) : null, [colorOverlay, grouped]);
   useEffect(() => {
     setMode("select");
     setPoints([]);
@@ -143,7 +150,7 @@ export default function ScientificObjects({ image, details, busy, error, send, t
       {mode !== "select" && <p>{mode === "split" ? "Choose two points to define a straight split through the object." :
         "Choose at least three boundary vertices in order, then apply the polygon."}</p>}
       <ObjectCanvas source={image.src} width={width} height={height} labels={labels} selected={selected}
-        center={center} zoom={zoom} points={points} onPoint={(point, id) => {
+        center={center} zoom={zoom} points={points} groupColors={groupColors} onPoint={(point, id) => {
           if (busy) return;
           if (mode === "select") select(id, false);
           else if (points.length < (mode === "split" ? 2 : 64)) setPoints([...points, point]);
@@ -208,6 +215,11 @@ export default function ScientificObjects({ image, details, busy, error, send, t
             typeof value === "boolean" ? (value ? "Yes" : "No") : typeof value === "string" ? value : number(value)}</dd></div>)}</dl>
       </details>}
       <ObjectStatistics model={stats} />
+      <ExploratoryGrouping objects={objects} result={grouped}
+        onResult={(result) => setGroups(result ? { result, objects } : null)}
+        selected={selected} onSelect={(id) => select(id, true)} colorOverlay={colorOverlay} onColorOverlay={setColorOverlay}
+        provenance={{ image_id: image.id, raster_sha256: image.raster.sha256, processed_at: timestamp,
+          object_measurement_method: OBJECT_METHOD_VERSION, correction_count: editCount, config, calibration }} />
     </section>
   );
 }

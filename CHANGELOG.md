@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional scientific workflow profiles for all ten prepared images, deterministic exploratory grouping with linked image and scatter views, and researcher-labeled feature evidence for still images, objects, and trajectories.
+
 - Added trajectory and motion analysis for sampled live and recorded runs, optional stationary-reference translation correction, MSD, reproducible simulations, and tracking-reference comparison.
 
 - Added an independent reference annotation workspace, object and pixel validation metrics, reusable workflow files, same-raster scientific session replay, and a structured research notebook.

@@ -35,6 +35,8 @@ In Research Workspace, load an image and choose **Scientific workflow**. Run a g
 
 Open **Validation workspace** to annotate the original and compare automatic results with independent references. Scientific sessions archive settings, native labels, corrections, reference annotations, and the research notebook. In Live Lab, open **Analysis → Trajectory analysis** for movement statistics, MSD and motion exports.
 
+Prepared images offer optional field-specific starting settings. Quantitative object review supports exploratory morphology groups and linked scatterplots. Feature evidence lets reviewers record labels or unknowns for later independent evaluation.
+
 See [scientific methods](docs/SCIENTIFIC_METHODS.md), [algorithms](docs/ALGORITHMS.md), [validation](docs/VALIDATION.md), [datasets](docs/DATASETS.md), [references](docs/REFERENCES.md), the [implementation plan](docs/SCIENTIFIC_UPGRADE_PLAN.md), [roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md).
 
 ## Windows quick start

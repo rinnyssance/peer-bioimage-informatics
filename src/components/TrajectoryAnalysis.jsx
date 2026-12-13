@@ -4,6 +4,7 @@ import { download, number } from "../browser-io.js";
 import { distribution } from "../science/object-statistics.js";
 import { logLogSlope, meanSquareDisplacement } from "../science/trajectories.js";
 import TrajectoryWorker from "../science/trajectory.worker.js?worker&inline";
+import FeatureEvidence from "./FeatureEvidence.jsx";
 
 function Chart({ series, title, xLabel, yLabel, imageCoordinates = false }) {
   const canvas = useRef(null);
@@ -80,7 +81,7 @@ function Histogram({ values, unit, title }) {
   </figure>;
 }
 
-export default function TrajectoryAnalysis({ rows, calibration, runId, timingBasis }) {
+export default function TrajectoryAnalysis({ rows, calibration, runId, timingBasis, enabled = true }) {
   const [open, setOpen] = useState(false);
   const [simulation, setSimulation] = useState("");
   const [fiducial, setFiducial] = useState("");
@@ -92,12 +93,13 @@ export default function TrajectoryAnalysis({ rows, calibration, runId, timingBas
   const [referenceError, setReferenceError] = useState("");
   const [tolerance, setTolerance] = useState("5");
   const [result, setResult] = useState(null);
+  const [evidenceRecords, setEvidenceRecords] = useState([]);
   const session = useMemo(() => ({ rows, simulation, reference: trackingReference && { points: trackingReference, tolerance: Number(tolerance) }, options: {
     calibration, fiducial: fiducial === "" ? null : Number(fiducial), minPoints: Number(minPoints),
     lagWidth: lag === "" ? undefined : Number(lag),
   } }), [rows, simulation, calibration, fiducial, minPoints, lag, trackingReference, tolerance]);
   useEffect(() => {
-    if (!open || (!rows.length && !simulation)) return;
+    if (!enabled || !open || (!rows.length && !simulation)) return;
     let worker;
     try {
       worker = new TrajectoryWorker();
@@ -108,8 +110,8 @@ export default function TrajectoryAnalysis({ rows, calibration, runId, timingBas
       setResult({ session, error: error.message });
     }
     return () => worker?.terminate();
-  }, [open, session, rows.length, simulation]);
-  const current = open && result?.session === session ? result : null;
+  }, [enabled, open, session, rows.length, simulation]);
+  const current = enabled && open && result?.session === session ? result : null;
   const plots = current?.plots;
   const selected = plots?.segments.find((segment) => segment.id === segmentId);
   const preview = selected ? [selected] : plots?.segments ?? [];
@@ -119,6 +121,18 @@ export default function TrajectoryAnalysis({ rows, calibration, runId, timingBas
   const steps = preview.flatMap((segment) => segment.steps);
   const movement = preview.map(({ points, steps, ...summary }) => summary);
   const units = plots?.units;
+  const labelTargets = movement.slice(0, 500).map((segment) => {
+    const { id, ...measurements } = segment;
+    return {
+      scope: "trajectory", target_id: id, title: "Track " + id,
+      run_id: simulation ? "simulation-" + simulation : runId,
+      source: { kind: simulation ? "simulation" : "tracking",
+        acquisition_id: simulation ? "synthetic-" + simulation : runId, condition: units },
+      feature_method: plots.method,
+      features: Object.fromEntries(Object.entries(measurements).filter(([key, value]) =>
+        !["object_id", "segment", "first_sample", "last_sample"].includes(key) && Number.isFinite(value))),
+    };
+  });
   function exportCSV(data, name) {
     const metadata = data.map((row) => ({ run: simulation ? "simulation-" + simulation : runId,
       length_unit: units, method: plots.method, fiducial: plots.fiducial_id,
@@ -210,5 +224,7 @@ export default function TrajectoryAnalysis({ rows, calibration, runId, timingBas
         <button disabled={!msd.length} onClick={() => exportCSV(msd, "peer-msd.csv")}>Export MSD CSV</button>
       </div>
     </>}
+    {!enabled && <p>Pause or finish acquisition to review trajectory measurements.</p>}
+    <FeatureEvidence targets={labelTargets} records={evidenceRecords} onRecords={setEvidenceRecords} />
   </details>;
 }

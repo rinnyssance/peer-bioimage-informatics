@@ -8,7 +8,7 @@
 | 2. Quantitative analysis | Implemented experimental per-object geometry, intensity, texture and spatial measurements, two-way overlay/table selection, analyst corrections with undo, and statistical filtering and plots. Independent biological validation and persistent analysis sessions are Phase 3 work. |
 | 3. Validation and reproducibility | Implemented reference annotation and scoring, multiple-settings comparison, a scikit-image fixture benchmark, a structured notebook and scientific session export and same-raster rerun. Reference collection and benchmark coverage across imaging modalities remain open. |
 | 4. Dynamic analysis | Implemented configurable live association gaps, trajectory metrics, stationary-fiducial translation correction, displacement and speed distributions, MSD plots and exports, and synthetic trajectory checks. Independent identity and motion validation remains open. |
-| 5. Experimental intelligence | Ten teaching fields and prior exploratory settings are available. Independently validated specimen profiles, classification and clustering remain planned. |
+| 5. Experimental intelligence | Implemented adjustable profiles for ten prepared fields, deterministic exploratory grouping with scatterplots and image overlays, and provenance-rich feature label collection. Supervised classification and biological validation await independent annotated acquisitions. |
 | Scope limits | Measured 3D volume from a 2D image and biological identification from an unvalidated mask are unsupported. |
 
 The [implementation plan](SCIENTIFIC_UPGRADE_PLAN.md) maps each phase to the existing code. The [validation record](VALIDATION.md) describes current evidence.

@@ -222,7 +222,7 @@ const fs = require("node:fs/promises"),
     await (await csvEvent).saveAs(path.join(output, "live-tracking.csv"));
     await page.locator(".lab-export-menu").evaluate((el) => (el.open = false));
     await page.locator("#lab-drawer-analysis").click();
-    const motion = page.locator(".trajectory-analysis");
+    const motion = page.locator(".trajectory-analysis:visible");
     await motion.getByText("Trajectory analysis", { exact: true }).click();
     await motion.getByLabel("Trajectory source").selectOption("linear");
     await motion.getByRole("img", { name: "Mean-square displacement", exact: true }).waitFor();
@@ -234,6 +234,21 @@ const fs = require("node:fs/promises"),
     assert.match(msdCsv, /"simulation-linear"/);
     assert.match(msdCsv, /"79","1","4"/);
     results.passed.push("Phase 4 browser worker plots the deterministic simulation and exports known MSD values");
+    await motion.getByText("Feature evidence and labels", { exact: true }).click();
+    const featureForm = motion.getByRole("form", { name: "Record feature evidence" });
+    assert.equal(await featureForm.getByLabel("Annotation task").inputValue(), "motion");
+    await featureForm.getByLabel("Researcher label").fill("Known linear simulation");
+    await featureForm.getByLabel("Reviewer").fill("Fixture reviewer");
+    await featureForm.getByLabel("Independent specimen or acquisition group").fill("Synthetic trajectory fixture");
+    await featureForm.getByLabel("Evidence source or uncertainty").fill("Analytical 2 px/s motion in the generator.");
+    await featureForm.getByRole("button", { name: "Record feature evidence" }).click();
+    const evidenceDownload = page.waitForEvent("download");
+    await motion.getByRole("button", { name: "Export feature evidence JSON" }).click();
+    const evidence = JSON.parse(await fs.readFile(await (await evidenceDownload).path(), "utf8"));
+    assert.equal(evidence.records[0].source.kind, "simulation");
+    assert.equal(evidence.records[0].features.average_speed, 2);
+    results.passed.push("Phase 5 motion evidence preserves the simulation source and measured speed");
+
     await motion.getByText("Trajectory analysis", { exact: true }).click();
 
     mark(

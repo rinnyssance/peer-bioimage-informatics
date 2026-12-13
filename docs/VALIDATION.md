@@ -19,3 +19,7 @@ Run `python research/benchmark_scientific.py` with Peer’s pinned Python requir
 ## Dynamic checks
 
 The trajectory browser test verifies that the deterministic linear fixture yields an MSD of 4 px² at lag 1 s, 16 px² at lag 2 s, and an exploratory log-log slope of 2. Unit checks exercise nonuniform timestamps, uncertain identity and broken continuity, drift subtraction, axis scaling, signed turns, and tracking-reference switch and fragmentation counts. These checks are reproducible without a physical microscope.
+
+## Phase 5 evidence
+
+Tests check that all ten exact prepared rasters offer an adjustable profile, unmatched images have no suggested biological category, and well-separated synthetic shapes produce deterministic groups. Evidence tests cover scope validation, explicit unknowns, merge conflicts and feature validity; browser acceptance exercises grouping and exports. The ten teaching fields are a visual collection without independent labels across multiple acquisitions. No biological classifier is fitted. A future classifier evaluation needs reviewed labels, class representation across independent specimen groups, acquisition-held-out performance and an abstention policy.

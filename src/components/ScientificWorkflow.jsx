@@ -9,6 +9,12 @@ import ScientificObjects from "./ScientificObjects.jsx";
 import ScientificValidation, { ResearchNotebook } from "./ScientificValidation.jsx";
 import { readScientificSession, SCIENTIFIC_SESSION_LIMIT } from "../science/validation.js";
 import { csv } from "../core.js";
+import { specimenProfile } from "../science/specimen-profiles.js";
+import { OBJECT_METHOD_VERSION } from "../science/objects.js";
+import { GROUP_FEATURES } from "../science/grouping.js";
+import { distribution } from "../science/object-statistics.js";
+import { evidencePackage, mergeEvidence } from "../science/feature-evidence.js";
+import FeatureEvidence from "./FeatureEvidence.jsx";
 
 function RasterPreview({ view }) {
   const canvas = useRef(null);
@@ -79,6 +85,11 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
   const [validation, setValidation] = useState([]);
   const [restore, setRestore] = useState(null);
   const [exportMap, setExportMap] = useState("automatic");
+  const [appliedProfile, setAppliedProfile] = useState(null);
+  const [evidenceRecords, setEvidenceRecords] = useState([]);
+  const evidenceRef = useRef(evidenceRecords);
+  useEffect(() => { evidenceRef.current = evidenceRecords; }, [evidenceRecords]);
+  const profile = useMemo(() => specimenProfile(image), [image]);
   const validationRequest = useRef(null);
   const sessionRequest = useRef(null);
   const objectWorker = useRef(null);
@@ -122,6 +133,11 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
             if (data.restored) {
               setAnnotation(restore.annotation);
               setNotebook(restore.notebook);
+              try {
+                setEvidenceRecords(mergeEvidence(evidenceRef.current, evidencePackage(restore.evidence ?? [])));
+              } catch (error) {
+                setObjectError(error.message);
+              }
               setValidation([]);
             }
             if (!data.details) worker.terminate();
@@ -185,6 +201,15 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
   const views = current?.views ?? [];
   const selected = views.find((view) => view.name === selectedView) ??
     views.find((view) => view.name === "Candidate labels");
+  function applyProfile() {
+    setRestore(null);
+    setAppliedProfile({ id: profile.id, version: profile.version });
+    setConfig(profile.settings);
+    setSelectedView("Analysis input");
+  }
+  function importedProfile(record) {
+    return record && record.id === profile?.id && record.version === profile.version ? record : null;
+  }
   function changeConfig(next) {
     setRestore(null);
     setConfig(next);
@@ -200,14 +225,19 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
       if (session) {
         const saved = readScientificSession(text, image, ENGINE_VERSION);
         const imported = checkSettings(saved.config);
+        const restoredEvidence = mergeEvidence([], saved.feature_evidence ?? evidencePackage([])).filter((record) =>
+          record.source.raster_sha256 === image.raster.sha256);
+        mergeEvidence(evidenceRecords, evidencePackage(restoredEvidence));
         setRestore({ calibration: saved.calibration, edits: saved.edits, label_checksums: saved.label_checksums,
-          annotation: saved.annotation, notebook: saved.notebook });
+          annotation: saved.annotation, notebook: saved.notebook, evidence: restoredEvidence });
+        setAppliedProfile(importedProfile(saved.starting_profile));
         setConfig(imported);
       } else {
         const saved = JSON.parse(text);
         if (saved?.schema !== "peer-scientific-workflow" || saved.version !== 1)
           throw new Error("Choose a version 1 scientific workflow file.");
         changeConfig(checkSettings(saved.config));
+        setAppliedProfile(importedProfile(saved.starting_profile));
       }
       setRevision((value) => value + 1);
       setObjectError("");
@@ -220,7 +250,8 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
     sessionRequest.current = {
       schema: "peer-scientific-session", version: 1, image,
       config: setup.config, calibration: setup.calibration, report: methodsDocument(),
-      annotation, notebook, objects: current.details.objects,
+      annotation, notebook, objects: current.details.objects, starting_profile: appliedProfile,
+      feature_evidence: evidencePackage(evidenceRecords.filter((record) => record.source.raster_sha256 === image.raster.sha256)),
       validation: validation.map(({ metrics, config }) => ({ metrics, config })),
     };
     sendObjectCommand({ type: "export-session", annotation });
@@ -245,6 +276,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
         const value = e.target.value;
         if (key === "workflow") {
           changeConfig(WORKFLOWS[value]);
+          setAppliedProfile(null);
           setSelectedView(value === "rim" ? "Boundary band" : "Candidate labels");
         } else update(key, key === "connectivity" ? Number(value) : value);
       }}>
@@ -268,6 +300,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
         raster: image.raster, attribution: image.source ?? null, prepared_specimen: prepared?.id ?? null,
         imaging_modality: prepared?.modality ?? null },
       ...report,
+      starting_profile: appliedProfile,
       validation_status: validation.length ? "Experimental; see saved reference comparisons" : "Experimental; no reference annotations used",
       methods: "The versioned steps were applied to the verified native-resolution browser RGBA8 raster. " +
         "Intensity was measured on the selected original channel in decoded digital numbers. " +
@@ -275,6 +308,28 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
     };
 
   }
+
+  const labelTargets = useMemo(() => {
+    if (!report) return [];
+    const source = { kind: "still", acquisition_id: image.id, raster_sha256: image.raster.sha256,
+      condition: profile?.specimen.modality };
+    const eligible = (current.details?.objects ?? []).filter(({ excluded, uncertain }) => !excluded && !uncertain);
+    const imageFeatures = { automatic_candidate_count: report.candidate_count,
+      ...(current.details ? { review_eligible_candidate_count: eligible.length } : {}) };
+    for (const key of Object.keys(GROUP_FEATURES)) {
+      const stats = distribution(eligible.map((row) => row[key]));
+      if (stats) imageFeatures["median_" + key] = stats.median;
+    }
+    return [
+      { scope: "image", target_id: image.id.slice(0, 100), title: image.name,
+        source, run_id: current.timestamp, feature_method: OBJECT_METHOD_VERSION + "+image-median-1", features: imageFeatures },
+      ...eligible.map((row) => ({
+        scope: "object", target_id: String(row.id), title: "Object " + String(row.id).padStart(3, "0"),
+        source, run_id: current.timestamp + "/edits:" + current.details.editCount, feature_method: OBJECT_METHOD_VERSION,
+        features: Object.fromEntries(Object.entries(row).filter(([key, value]) => key !== "id" && Number.isFinite(value))),
+      })),
+    ];
+  }, [report, current, image, profile]);
 
   return (
     <section className="panel scientific-workflow" aria-labelledby="scientific-workflow-heading">
@@ -284,6 +339,20 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
           if (!current?.details?.editCount || window.confirm("Close this run and discard its corrections? Export them first if needed.")) onClose();
         }}>Close workflow</button>
       </div>
+      {profile && <details className="scientific-object-panel">
+        <summary>Prepared specimen analysis profile</summary>
+        <p>{profile.specimen.name} · {profile.category}</p>
+        <dl className="scientific-fields">
+          <div><dt>Biological classification</dt><dd>{profile.specimen.organismGroup}{profile.specimen.scientificName && " · " + profile.specimen.scientificName}</dd></div>
+          <div><dt>Imaging modality</dt><dd>{profile.specimen.modality}</dd></div>
+          <div><dt>Tissue or target</dt><dd>{profile.specimen.tissue}</dd></div>
+        </dl>
+        <p>{profile.target}</p>
+        <p>{profile.review}</p>
+        <p><a href={profile.specimen.investigation.url} target="_blank" rel="noopener">{profile.specimen.investigation.reading}</a></p>
+        <button disabled={locked} onClick={applyProfile}>Apply prepared field starting settings</button>
+        {appliedProfile && <p>Prepared starting settings applied. You can adjust the workflow parameters below.</p>}
+      </details>}
       <div className="scientific-fields">{["workflow", "channel", "threshold", "polarity"].map(field)}</div>
       <p>Inspect candidate structures against the original. Boundary bands are experimental geometric regions around selected masks.</p>
       <div className="scientific-fields">
@@ -327,7 +396,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
       {current?.restored && <p role="status">Session rerun verified both original and corrected label checksums.</p>}
       <div className="scientific-commands">
         <button disabled={Boolean(setup.error)} onClick={() => download(JSON.stringify({
-          schema: "peer-scientific-workflow", version: 1, engine: ENGINE_VERSION, config: setup.config,
+          schema: "peer-scientific-workflow", version: 1, engine: ENGINE_VERSION, config: setup.config, starting_profile: appliedProfile,
         }, null, 2), "peer-workflow.json", "application/json")}>Export workflow</button>
         <label>Open workflow<input type="file" accept=".json" disabled={locked} onChange={(e) => {
           void importScientific(e.target.files?.[0], false); e.target.value = "";
@@ -345,6 +414,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
           onClick={() => sendObjectCommand({ type: "export-mask-png", map: exportMap, annotation })}>Export label PNG</button>
       </div>
       <ResearchNotebook values={notebook} onChange={setNotebook} />
+      <FeatureEvidence targets={labelTargets} records={evidenceRecords} onRecords={setEvidenceRecords} />
       <ScientificValidation image={image} annotation={annotation} cases={validation}
         onAnnotation={(value) => { validationRequest.current = null; setValidation([]); setAnnotation(value); }}
         canValidate={Boolean(current?.details)} busy={objectBusy} onValidate={(threshold) => {
@@ -382,7 +452,7 @@ export default function ScientificWorkflow({ image, scale, reference, onClose })
                 }}>Start a new run</button>
               </div>}
               <ScientificObjects image={image} details={current.details} timestamp={current.timestamp}
-                calibration={setup.calibration}
+                calibration={setup.calibration} config={setup.config}
                 busy={objectBusy} error={objectError} send={sendObjectCommand} />
             </details>
           )}
