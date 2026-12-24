@@ -1,4 +1,4 @@
-PEER Explore | Phase 6.5 | A Living Laboratory
+PEER Explore | Phase 7 | Living Laboratory and Research Notebook
 
 Extract the entire archive. Open index.html in a modern browser with JavaScript enabled. No install required.
 
@@ -10,3 +10,7 @@ The scientists follow floor routes. Their portraits blink and speak silently. Eq
 
 Credits and previous activity details are in README.txt. OpenAI ImageGen created the new blink and talk portrait sheets from the team portraits. The scanner uses the illustrated equipment atlas. The scientists are fictional.
 Optional developer checks from this folder run with node test.cjs. These simulate grid movement and DOM events without a browser.
+
+Open Research notebook in the lab header. The current scientist's station is selected automatically unless a draft is open. Choose an investigation, mark a feature on the shared reference, and save an observation. Use New entry for a separate record or Open entry to update one. Saved notes and completed-station badges use browser local storage. Replay resets the story only. Unsaved drafts last only while this tab stays open.
+
+Export JSON includes saved entries and marker coordinates. Save marked PNG captures the reference and current marker, not a live microscope field. If your browser blocks local canvas downloads, run python -m http.server 8080 --bind 127.0.0.1 from the extracted folder and open http://127.0.0.1:8080 before starting a notebook. Storage is separate for each browser origin.

@@ -79,7 +79,7 @@ room.onclick=e=>{
  move(cells.reduce((p,n)=>dist(n)<dist(p)?n:p))
 }
 window.onkeydown=e=>{
- if(modal.open||e.metaKey||e.ctrlKey||e.altKey)return
+ if(document.querySelector("#book[open]")?.open||modal.open||e.metaKey||e.ctrlKey||e.altKey)return
  if(e.key==='Escape')release()
  if(/^[1-5]$/.test(e.key))visit(+e.key-1)
  const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-9,ArrowDown:9}[e.key]
@@ -107,7 +107,7 @@ function render(a){
 }
 function tick(now){
  const elapsed=Math.min(90,now-last);last=now
- if(!modal.open){
+ if(!modal.open&&!document.querySelector("#book[open]")?.open){
  clock+=elapsed
  for(const a of actors)settle(a,clock)
  if(goal!==null&&hero.at===hero.to){

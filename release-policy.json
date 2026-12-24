@@ -242,6 +242,8 @@
     "explore/living.css",
     "explore/malcolm.png",
     "explore/naomi.png",
+    "explore/notebook.js",
+    "explore/notebook.test.cjs",
     "explore/review.html",
     "explore/review.js",
     "explore/room.png",
