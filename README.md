@@ -12,7 +12,7 @@ Open the Library’s **Prepared slides** to explore ten credited microscopy fiel
 
 ## PEER Explore · Offline lab
 
-Open [the living laboratory](explore/index.html) from a local checkout in a browser. Keep the explore folder together. See [activity notes and credits](explore/README.txt). The illustrated teaching activities are separate from the deployed workbench. Use Research notebook to mark observations and export your records.
+Open `explore/index.html` from a local checkout in a browser. Keep the explore folder together. See `explore/README.txt` for activity notes and credits. The illustrated teaching activities are separate from the deployed workbench. Use Research notebook to mark observations and export your records.
 
 ## Quick start
 
