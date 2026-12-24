@@ -1,0 +1,19 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>PEER · Team walk cycles</title>
+<style>body{background:#103734;color:ivory;font:16px system-ui;max-width:1050px;margin:4vh auto;padding:14px}a{color:#ffca88}h1{font:36px Georgia}section,nav{display:flex;flex-wrap:wrap;gap:9px}figure{margin:0;flex:1 1 130px;text-align:center;background:#f7ebce;color:#103734;border-radius:15px;padding:12px 0}canvas{width:100%}button{font:inherit;background:#24615b;color:white;border:none;padding:12px;border-radius:10px;cursor:pointer}button[aria-pressed=true]{color:#103734;background:#ffc375}nav{margin:20px 0}</style>
+<a href=index.html>← PEER / EXPLORE</a><h1>Meet the research team</h1><nav></nav><section></section><p>Choose a direction or pause to inspect a pose. Left uses the mirrored right profile.</p>
+<script src=frames.js></script><script>
+let direction=1,step=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const crew=Object.entries(frames).map(([name,boxes],i)=>{
+const f=document.createElement('figure');f.innerHTML='<canvas width="320" height="460"></canvas><figcaption>Dr. '+['Naomi Brooks','Amara Okafor','Kenji Sato','Elena Rivera','Malcolm Ellis'][i]+'</figcaption>';document.querySelector('section').append(f);
+let img=new Image();img.src=name+'.png';return {img,boxes,c:f.firstChild.getContext('2d')}
+})
+function draw(){for(const {img,boxes,c} of crew){
+if(!img.naturalWidth)continue;
+let [x,y,r,b]=boxes[(direction===3?1:direction)*3+[1,0,1,2][step%4]],scale=390/(b-y),w=(r-x+8)*scale;
+c.clearRect(0,0,320,460);c.save();c.translate(160,423);if(direction===3)c.scale(-1,1);
+c.drawImage(img,x-4,y,r-x+8,b-y,-w/2,-390,w,390);c.restore()
+}}
+const buttons=['Front','Right','Back','Left','Pause','Next pose'].map((label,i)=>{let b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(i<4)direction=i;else if(i===4)paused=!paused;else{paused=true;step++}update()};document.querySelector('nav').append(b);return b})
+function update(){buttons.slice(0,4).forEach((b,i)=>b.setAttribute('aria-pressed',direction===i));buttons[4].textContent=paused?'Play':'Pause';draw()}
+window.onload=update;update();setInterval(()=>{if(!paused){step++;draw()}},165)
+</script></html>

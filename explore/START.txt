@@ -1,0 +1,12 @@
+PEER Explore | Phase 6.5 | A Living Laboratory
+
+Extract the entire archive. Open index.html in a modern browser with JavaScript enabled. No install required.
+
+Select a scientist or a station, or use keys 1 through 5. Select Open in the dialogue panel to start the activity. Use Return to lab when the task reports completion. Select End conversation or press Escape in the room to release the scientist. Tap the floor or use arrow keys to walk. All five tasks can be completed in any order.
+
+Pause routines stops autonomous travel after the current step and suppresses portrait motion. Reduced motion starts paused. Activity progress uses session storage when available. Conversation callbacks last until reload or replay.
+
+The scientists follow floor routes. Their portraits blink and speak silently. Equipment actions use pose changes and light effects. The feed shows scripted conversations. Frame edges and placement may need visual polish. Teaching illustrations and simulations only.
+
+Credits and previous activity details are in README.txt. OpenAI ImageGen created the new blink and talk portrait sheets from the team portraits. The scanner uses the illustrated equipment atlas. The scientists are fictional.
+Optional developer checks from this folder run with node test.cjs. These simulate grid movement and DOM events without a browser.

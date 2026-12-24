@@ -10,6 +10,10 @@ Open the Library’s **Prepared slides** to explore ten credited microscopy fiel
 
 > **Sunday pilot development:** Creative Lab adds independent display presets. Sketchbook Studio also docks in Workspace, Analysis and Live Lab. Read the [pilot walkthrough and font credits](docs/PILOT.md).
 
+## PEER Explore · Offline lab
+
+Open [the living laboratory](explore/index.html) from a local checkout in a browser. Keep the explore folder together. See [activity notes and credits](explore/README.txt). The illustrated teaching activities are separate from the deployed workbench.
+
 ## Quick start
 
 1. In Workspace, choose **Quick start**. Open a PNG or JPEG, connect a camera through Live Lab, or choose **Guide me through onion epidermis**. Press Escape to close the dialog. End guide leaves your work intact.

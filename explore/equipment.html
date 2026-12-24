@@ -1,0 +1,20 @@
+<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>PEER Explore | Histology lab</title>
+<style>
+body{margin:auto;max-width:850px;background:#103634;color:ivory;font:16px system-ui;padding:12px}header{letter-spacing:3px;color:#ffbf72;padding:10px 0}main{background:url(room.png) center/cover;aspect-ratio:1.5;position:relative;border-radius:16px}
+i{position:absolute;width:24%;aspect-ratio:1;bottom:14%;left:16%;background:url(guide.png) 0 0/200% 200%;animation:walk 8s linear infinite,step .52s infinite steps(1)}
+@keyframes walk{0%{left:16%}49.99%{left:50%}50%{left:50%;transform:scaleX(-1)}100%{left:16%;transform:scaleX(-1)}}@keyframes step{0%{background-position:0 100%}25%,75%{background-position:0 0}50%{background-position:100% 100%}}
+i.stop{animation:none;background-position:100% 0;left:38%}
+@media(prefers-reduced-motion:reduce){i{animation:none}}
+section{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}button{border:2px solid transparent;border-radius:10px;background:#fff5df;cursor:pointer;padding:4px;color:#103634}button:hover,button:focus-visible{border-color:orange}b{display:block;background:url(equipment.png) 0 0/300% 200%;aspect-ratio:1}
+@media(max-width:550px){section{grid-template-columns:repeat(3,1fr)}}
+</style>
+<header style="display:block"><a href="index.html" style="color:ivory">← Lab home</a> · PEER / EXPLORE</header><a style="color:ivory;display:block;padding:12px" href="explore.html">Explore tissue, staining, microscopy and scanning →</a><a style="color:#ffbf72;display:block;padding:12px" href="review.html">Review segmentation outlines →</a><main><i></i></main>
+<p id="ask"></p><section></section><p role="status"></p><button id="next" hidden>Next question →</button>
+<script>
+const names=['Microscope','Embedding station','Microtome','Staining rack','Slide scanner','Computer'], tasks=['lets you look through eyepieces at a slide','surrounds tissue with supporting wax','cuts thin sections from a block','holds jars of colored stains','turns slides into digital images','displays the scanned image for review'],order=[4,2,0,5,3,1];
+let q=0;
+const ask=document.querySelector('#ask'),next=document.querySelector('#next'),msg=document.querySelector('p[role]'),guide=document.querySelector('i');
+function start(){ask.textContent=(q+1)+'/6 · Which piece of equipment '+tasks[order[q]]+'?';next.hidden=true;msg.textContent='';guide.className=''}
+names.forEach((name,j)=>{let el=document.createElement('button');el.setAttribute('aria-label',name);el.innerHTML='<b style="background-position:'+[0,50,100][j%3]+'% '+(j<3?0:100)+'%"></b>'+(j+1);el.onclick=()=>{if(!next.hidden)return;if(j!==order[q]){msg.textContent=name+' • Try again.';return}guide.className='stop';msg.textContent='Correct! '+name+' • '+tasks[j]+'.';next.hidden=false;next.textContent=q===5?'Play again':'Next question →'};document.querySelector('section').append(el)})
+next.onclick=()=>{q=(q+1)%6;start();document.querySelector('section button').focus()};start()
+</script>

@@ -1,0 +1,20 @@
+#room #player{width:14%;pointer-events:none}
+#room button.scientist{width:12%;aspect-ratio:320/440;background:none;border:0;border-radius:8px;translate:-50% -100%;animation:none;box-shadow:none}
+.scientist canvas{display:block;width:100%;pointer-events:none;filter:drop-shadow(0 3px 2px #3225)}
+.scientist:hover:after,.scientist:focus-visible:after{content:attr(data-name);position:absolute;left:50%;translate:-50%;top:-12%;background:#103734;color:white;padding:2px 7px;border-radius:8px;font-size:12px}
+#room button:not(.scientist){z-index:120}
+#room button.scientist:focus-visible{z-index:130!important}
+#room .lit{background:#ffb55c;color:#133!important}
+.fx{position:absolute;pointer-events:none;opacity:0}
+#lamp{left:40.7%;top:20%;width:3%;height:2%;border-radius:50%;background:#fff9c3;box-shadow:0 0 12px 5px #ffc14d}
+#screen{left:63%;top:16%;width:7%;height:7%;background:repeating-radial-gradient(ellipse at center,transparent 0 12%,#0a635e 13% 18%,transparent 19% 30%)}
+#rack{left:49%;top:20%;width:10%;height:4%;background:linear-gradient(90deg,transparent,#fffa,transparent)}
+#stain{left:86%;top:61%;width:6%;height:2%;background:#9446b9aa;transform:rotate(10deg)}
+#unit{position:absolute;left:72%;top:16%;width:10%;height:12%;background:url(equipment.png) 50% 100%/300% 200%;border-radius:12%;pointer-events:none}
+#laser{top:21%;left:73%;height:2px;width:8%;background:cyan;box-shadow:0 0 4px cyan}
+#feed{border-left:3px solid #ffb760;padding:6px 12px;min-height:3em;margin:10px 0;color:#ffe4bb}
+#release,#motion{font-size:14px;padding:8px;margin:4px 0}
+#release{color:white}
+#room button.lit{background:#ffb55c}
+#room button.scientist{padding:0}
+#room.still button{animation:none}

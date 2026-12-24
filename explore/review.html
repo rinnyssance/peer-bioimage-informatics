@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PEER Explore · Review the outlines</title>
+<style>
+*{box-sizing:border-box}body{background:#0d3332;color:#fff7e6;font:17px/1.5 system-ui;margin:4vh auto;max-width:1080px;padding:0 4%}a,small{color:#ffc485;letter-spacing:1px}header,div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}main{display:grid;grid-template-columns:1.15fr 1fr;gap:5%;align-items:center;margin:4vh 0}h1{font:clamp(32px,4vw,48px) Georgia;margin:10px 0}svg{display:block;width:100%;border-radius:20px;background:white;margin-bottom:14px}button{font:inherit;background:#21504b;color:inherit;border:0;border-radius:12px;padding:10px 14px;cursor:pointer}button:hover:not(:disabled),button[aria-pressed=true],#next{background:#ffbf73;color:#143a37}button:focus-visible{outline:3px solid white}button:disabled{cursor:default}label{display:flex;align-items:center;gap:8px}input{accent-color:#ffbe75;width:105px}#answers button{flex:1 1 40%}output{display:block;margin:16px 0;color:#ffcf98}path{stroke:#003a40;stroke-width:1.35;fill:#00ffee22;stroke-linejoin:round;stroke-dasharray:1;animation:trace .8s ease-out backwards}path.ref{stroke:#008266;fill:#80ffc533;stroke-width:1.6} @keyframes trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@media(prefers-reduced-motion:reduce){path{animation:none}}@media(max-width:720px){main{display:block}aside{margin-top:18px}body{margin:16px auto}button{font-size:15px}}
+</style>
+<header><a href="explore.html">← PEER / EXPLORE</a><a href="index.html">Lab home</a></header>
+<main><section>
+<svg viewBox="90 45 225 225" role="img" aria-label="Enlarged illustrated villus tip. Review the large purple ovals along the outer row inside the dashed box."><image href="villi.png" width="1254" height="1254"/><g id="lines"></g><rect id="zone" fill="none" stroke="#502503" stroke-width="2" rx="5"/><rect id="dash" fill="none" stroke="#ffdc80" stroke-width="1.4" stroke-dasharray="4 2" rx="5"/></svg>
+<div><button id="hide">Hide outlines</button><label>Opacity <input type="range" min="0" max="100" value="100"></label><button id="compare" hidden>Show reference</button></div>
+</section>
+<aside><small id="progress"></small><h1>Check the outlines</h1><p>Inspect the dashed box. Each large purple oval along the outer row should have one tight outline. Ignore the smaller marks in the center.</p>
+<div id="answers"></div><output aria-live="polite"></output><button hidden id="next">Next field</button></aside></main>
+<small>Illustrated small intestine · Simulated errors · Teaching references only</small>
+<script src="contours.js"></script><script src="review.js"></script></html>
